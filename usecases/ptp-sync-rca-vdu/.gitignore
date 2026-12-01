@@ -1,0 +1,4 @@
+# Written by deploy.sh: the resolved settings (may hold API keys) and the
+# station's binary mounts.
+config/*.generated.env
+config/*.generated.yml

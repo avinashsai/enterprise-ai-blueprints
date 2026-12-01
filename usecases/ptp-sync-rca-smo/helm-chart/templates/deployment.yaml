@@ -1,0 +1,84 @@
+# The receiver: one writer per store, so one replica and Recreate — a rolling
+# update would run two receivers over the same incidents while the old one stops.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ptprca.fullname" . }}-receiver
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+    {{- include "ptprca.selector" (list . "receiver") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "ptprca.selector" (list . "receiver") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ptprca.labels" . | nindent 8 }}
+        {{- include "ptprca.selector" (list . "receiver") | nindent 8 }}
+      annotations:
+        # Roll the pod when the key changes; the receiver reads it once, at start.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "ptprca.serviceAccountName" . }}
+      # fsGroup, so the Secret's files (mode 0440) are readable by the group we run as.
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: receiver
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - receiver
+            - "--bind=0.0.0.0"
+            - "--port=8090"
+            - "--store=/data/{{ .Values.store.dir }}"
+            - "--kb={{ .Values.analyst.kb }}"
+            - "--station={{ include "ptprca.stationUrl" . }}"
+            - "--sweep-s={{ .Values.analyst.sweepSeconds }}"
+            {{- with include "ptprca.analystLlm" . }}
+            - "--analyst-llm={{ . }}"
+            {{- end }}
+            - --flow
+          env:
+            - name: NP_LLM_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ptprca.fullname" . }}-secret
+                  key: NP_LLM_KEY
+            - {name: NP_ERAG_CONFIG, value: /etc/np/erag/cluster_config.json}
+            - {name: no_proxy, value: {{ .Values.noProxy | quote }}}
+            - {name: NO_PROXY, value: {{ .Values.noProxy | quote }}}
+          ports:
+            - {name: ingest, containerPort: 8090}
+          readinessProbe:
+            httpGet: {path: /health, port: ingest}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: ingest}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml .Values.analyst.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: store, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.erag.secretName }}
+            - {name: erag, mountPath: /etc/np/erag, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: store
+          persistentVolumeClaim: {claimName: {{ include "ptprca.claim" . }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        {{- if .Values.erag.secretName }}
+        - name: erag
+          secret: {secretName: {{ .Values.erag.secretName }}, optional: true, defaultMode: 0440}
+        {{- end }}

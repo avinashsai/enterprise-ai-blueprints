@@ -1,0 +1,157 @@
+{
+ "incident_id": "inc-af4b6a618397",
+ "observation_seq": 3,
+ "produced_by": "evidence-collect/1 via mcp",
+ "items": [
+  {
+   "tool": "wire_ptp_capture",
+   "reason": "no post-lock statistics exist; is there a master to lock to",
+   "requested_by": "abstention:never_locked",
+   "status": "ok",
+   "args": {
+    "iface": "enp19s0f0np0",
+    "seconds": 8.0,
+    "packets": 400
+   },
+   "started_mono_s": 403028.7,
+   "duration_s": 5.07,
+   "incident_open_at_capture": true,
+   "summary": "NOTHING arrived in domain 37, this station's own logged domain, in 4.9 s of listening; domain(s) 24 do carry Sync here\na domain is a separate PTP network, so traffic in another one looks exactly like silence to this daemon\n400 PTP frames on enp19s0f0np0 over 4.9 s of listening (limit 8 s, 400 frames), PTP version 2.1\nintegrity (against the healthy baseline from 8 min ago): delay_resp 0.0/s, healthy baseline 16.4/s\narriving: announce 40 = 8.10/s (the profile expects 8.00/s, which is what arrived), follow_up 80 = 16.19/s, sync 80 = 16.19/s (the profile expects 16.00/s, which is what arrived)\nsent by this host: announce 40 = 8.10/s (the profile expects 8.00/s, which is what arrived), follow_up 80 = 16.19/s, sync 80 = 16.19/s (the profile expects 16.00/s, which is what arrived)\nsequence: sync 80, follow_up 80, announce 40\nintervals: sync 62.5 ms (logMessageInterval 62.5 ms), longest 63 ms, announce 125.0 ms (logMessageInterval 125.0 ms), longest 125 ms\ncorrectionField: zero on all 160 frames\n[wire_ptp_capture summary truncated: 493 of 1496 bytes not shown]",
+   "raw_bytes": 118400,
+   "redactions": 0
+  },
+  {
+   "tool": "ptp_management_status",
+   "reason": "whether the daemon ever selected a parent, and what that parent claims about its own reference",
+   "requested_by": "abstention:never_locked",
+   "status": "ok",
+   "started_mono_s": 403033.78,
+   "duration_s": 0.1,
+   "incident_open_at_capture": true,
+   "summary": "answered in domain 37 by clock 000000.fffe.000100 with 1 port(s), port state MASTER, naming ITSELF as grandmaster\ndomain source: this station's own logged configuration\ngrandmaster 000000.fffe.000100, clockClass 248 \u2014 default: free-running, not traceable to any reference, 0 boundary clock hop(s) away, gmPresent false\nThe grandmaster it names is ITSELF: no other clock has been selected, and the quality above is this station describing its own free-running oscillator.\nas the daemon measures it: offsetFromMaster 0.0, meanPathDelay 0.0, master_offset 0 ns\nport 000000.fffe.000100-1: MASTER, announce every 0.125 s, sync every 0.0625 s, declares the master lost after 3 missed announcements\nUTC offset 37 s, flagged NOT valid (the value can still be correct: the flag says only that the grandmaster does not vouch for it); timeTraceable 0, frequencyTraceable 0, timeSource internal oscillator",
+   "raw_bytes": 2270,
+   "redactions": 0
+  },
+  {
+   "tool": "dpll_clock_status",
+   "reason": "whether the hardware clock underneath is locked to anything",
+   "requested_by": "abstention:never_locked",
+   "status": "ok",
+   "started_mono_s": 403033.89,
+   "duration_s": 0.62,
+   "incident_open_at_capture": true,
+   "summary": "4 DPLLs, none tied to enp19s0f0np0 (its serial number is unreadable): 0/1 locked, 2/3 holdover\nother DPLLs: 0 (ice eec) locked on 1588-TIME_SYNC; 1 (ice eec) locked on 1588-TIME_SYNC; 2 (zl3073x eec) holdover, no input connected; 3 (zl3073x pps) holdover, no input connected\ntied to a port by clock id = the PCIe serial number of enp19s0f0np0 (0000:13:00.0): unreadable, its capabilities are readable only as root",
+   "raw_bytes": 19493,
+   "redactions": 0
+  },
+  {
+   "tool": "clock_source_state",
+   "reason": "whether the hardware clock this servo drives can be steered at all",
+   "requested_by": "abstention:never_locked",
+   "status": "ok",
+   "args": {
+    "iface": "enp19s0f0np0"
+   },
+   "started_mono_s": 403034.51,
+   "duration_s": 0.01,
+   "incident_open_at_capture": true,
+   "summary": "enp19s0f0np0 timestamps both directions in hardware, on PTP Hardware Clock 1\nso an offset measured on this port is a hardware measurement: a wrong offset here is the clock or the path, not the timestamping\nclock source: not exposed under /sys/class/net/enp19s0f0np0/device/dpll\nenp19s0f0np0: hardware-transmit; hardware-receive; hardware-raw-clock; PTP Hardware Clock: 1",
+   "raw_bytes": 282,
+   "redactions": 0
+  },
+  {
+   "tool": "interface_counters",
+   "reason": "whether anything at all is arriving on the port",
+   "requested_by": "abstention:no_announce_data",
+   "status": "ok",
+   "args": {
+    "iface": "enp19s0f0np0"
+   },
+   "started_mono_s": 403034.52,
+   "duration_s": 2.02,
+   "incident_open_at_capture": true,
+   "summary": "enp19s0f0np0 has link, and no counter that only moves when something goes wrong is non-zero or moved in these 2 s\na port that loses nothing while it is watched can still have lost something before the sample; what this rules out is the sample\ncounters that moved in these 2 s: rx_multicast +80, rx_multicast.nic +80, tx_multicast +80, tx_multicast.nic +80\nenp19s0f0np0: speed 25000Mb/s, duplex Full, port FIBRE, link detected yes\nsync-relevant totals since the interface came up: rx_multicast=21363198, tx_multicast=74768272, rx_multicast.nic=21481152, tx_multicast.nic=74768272, ptp_phy_soft_resets=0\nno counter that only moves when something goes wrong on this port is non-zero",
+   "raw_bytes": 21625,
+   "redactions": 0
+  },
+  {
+   "tool": "service_state",
+   "reason": "did the daemon die, restart, or simply stop printing",
+   "requested_by": "rule:samples_stopped",
+   "status": "ok",
+   "args": {
+    "process": "phc2sys"
+   },
+   "started_mono_s": 403036.55,
+   "duration_s": 0.75,
+   "incident_open_at_capture": true,
+   "summary": "a phc2sys process IS running outside systemd: pid 113815 sleeping (normal between packets), started INSIDE this incident's window\npid 113815 S \u2014 sleeping, which is where a working PTP daemon spends its life \u2014 blocked in a socket read between two packets, not stuck in one, started at 402999.9 s since boot \u2014 INSIDE this incident's window\nphc2sys.service: inactive/dead, restarts 0, pid none, result success \u2014 systemd is not how this daemon was started here, so the unit being inactive is not the fault",
+   "raw_bytes": 110,
+   "redactions": 0
+  },
+  {
+   "tool": "kernel_log_window",
+   "reason": "whether the kernel logged a reset or a link event at that moment",
+   "requested_by": "rule:samples_stopped",
+   "status": "ok",
+   "args": {
+    "pad_s": 120
+   },
+   "started_mono_s": 403037.31,
+   "duration_s": 0.13,
+   "incident_open_at_capture": true,
+   "summary": "5 of 5 kernel lines in the window are about this incident (1 name its devices or daemons)\nread 58562.6-403027.3 s since boot, which covers the whole window 402788.7-403148.7 s (9774 older lines set aside to fit the runner's cap)\n6 promiscuous-mode lines on enp19s0f0np0 not counted: packet captures write them, this pipeline's own included\n  [402987.564393] ice 0000:13:00.0: Port 0 PHY time synced to PHC: 0x09A42B2B80000000, 0x09A42B2B80000000\n  [402987.564824] ice 0000:13:00.2: Port 2 PHY time synced to PHC: 0x09AAEF5900000000, 0x09AAEF5900000000\n  [402987.565313] ice 0000:13:00.3: Port 3 PHY time synced to PHC: 0x09B28F9800000000, 0x09B28F9800000000\n  [402987.565732] ice 0000:1b:00.1: Port 5 PHY time synced to PHC: 0x09B9199CC0000000, 0x09B9199CC0000000\n  [402987.566178] ice 0000:1b:00.3: Port 7 PHY time synced to PHC: 0x09C0127C40000000, 0x09C0127C40000000",
+   "raw_bytes": 1019141,
+   "redactions": 0
+  },
+  {
+   "tool": "service_state",
+   "reason": "when the process holding the new value started, and under which service unit",
+   "requested_by": "rule:config_changed",
+   "status": "ok",
+   "args": {
+    "process": "ptp4l"
+   },
+   "started_mono_s": 403037.45,
+   "duration_s": 0.26,
+   "incident_open_at_capture": true,
+   "summary": "a ptp4l process IS running outside systemd (2 pids): pid 110323 sleeping (normal between packets), started INSIDE this incident's window\npid 110323 S \u2014 sleeping, which is where a working PTP daemon spends its life \u2014 blocked in a socket read between two packets, not stuck in one, started at 402985.3 s since boot \u2014 INSIDE this incident's window; pid 113752 S \u2014 sleeping, which is where a working PTP daemon spends its life \u2014 blocked in a socket read between two packets, not stuck in one, started at 402994.9 s since boot \u2014 INSIDE this incident's window\nptp4l.service: inactive/dead, restarts 0, pid none, result success \u2014 systemd is not how this daemon was started here, so the unit being inactive is not the fault",
+   "raw_bytes": 110,
+   "redactions": 0
+  },
+  {
+   "tool": "host_load",
+   "reason": "To check if system load might have impacted the PTP daemon performance.",
+   "requested_by": "agent",
+   "status": "ok",
+   "started_mono_s": 403037.71,
+   "duration_s": 6.28,
+   "incident_open_at_capture": true,
+   "summary": "the daemons got a core whenever they wanted one in 6 s: ptp4l waited under 0.1% of wall time, PSI avg10 0.20%, no RT task on their cores\nnothing else was using 5% of a CPU or running at real-time priority on the daemons' cores (5,33)\n6 s watched in 4 windows of 1.5 s; a stall that had already ended is only visible in the averages below, not in a sample taken now\nptp4l (pid 113752) in 6 s: 82.9 ms on a core, 2.0 ms waiting for one (0.33 ms/s) \u2014 2.3% of the time it wanted to run; last ran on core 5 at ordinary priority\nphc2sys (pid 113815) in 6 s: 0.6 ms on a core, 0.2 ms waiting for one (0.03 ms/s) \u2014 21.3% of the time it wanted to run; last ran on core 5 at ordinary priority\nptp4l (pid 110323): the kernel's scheduling counters did not move at all in 6 s, so this sample says nothing about whether it could have run; last ran on core 33 at ordinary priority\nCPU pressure (share of time something runnable was waiting for a core): 0.20% over the last 10 s, 0.18% over 60 s, 0.16% over 300 s\non cores the daemons were not on, so not counted: multipathd 0% on core 22 at SCHED_RR priority 99\n[host_load summary truncated: 375 of 1476 bytes not shown]",
+   "raw_bytes": 1124,
+   "redactions": 0
+  },
+  {
+   "tool": "time_sync_status",
+   "reason": "To check if other time sources could have interfered with PTP synchronization.",
+   "requested_by": "agent",
+   "status": "ok",
+   "started_mono_s": 403044.0,
+   "duration_s": 0.19,
+   "incident_open_at_capture": true,
+   "summary": "one process may write the system clock: phc2sys (pid 113815); no chronyd, ntpd or systemd-timesyncd process is running\nphc2sys pid 113815: may write the system clock (or a PHC); started at 402999.9 s since boot \u2014 INSIDE this incident's window; SCHED_OTHER\nptp4l pid 113752: may write its port's PHC; started at 402994.9 s since boot \u2014 INSIDE this incident's window; SCHED_OTHER\nptp4l pid 110323: may write its port's PHC; started at 402985.3 s since boot \u2014 INSIDE this incident's window; SCHED_OTHER\nts2phc pid 113998: may write a PHC; started at 403014.9 s since boot \u2014 INSIDE this incident's window; SCHED_OTHER\nsystemd time synchronisation: NTP=no, NTPSynchronized=yes, LocalRTC=no, timezone Etc/UTC\nNTPSynchronized=yes with NTP=no means something OTHER than systemd told the kernel the clock is synchronised \u2014 on this pipeline's stations that is normally phc2sys, and it is expected.",
+   "raw_bytes": 246,
+   "redactions": 0
+  }
+ ],
+ "agent": "google/gemma-4-E4B-it@http://localhost:8002: added 2",
+ "counts": {
+  "planned": 10,
+  "items": 10,
+  "ok": 10,
+  "stored_details": 10,
+  "elapsed_s": 15,
+  "agent_ms": 5923
+ },
+ "schema_version": "np-1.0"
+}

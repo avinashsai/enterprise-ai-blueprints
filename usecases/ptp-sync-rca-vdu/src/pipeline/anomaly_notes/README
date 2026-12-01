@@ -1,0 +1,30 @@
+Notes for the analyst's knowledge base.
+
+These are written for this repository. They contain general PTP and linuxptp knowledge
+that holds on any station, and no incident record from any real deployment: no ticket
+numbers, no customer names, no measured values presented as history. A note is a
+precedent the analyst must cite as `retrieved`, never as a measurement of the station
+being analysed.
+
+Format: a short header block (title, rules, codes, tags), then `---`, then prose.
+Retrieval keys off the codes, so the rule ids and abstention codes in the header must
+match the ones the detector emits. Every rule the detector registers has at least one
+note filed under it, and `tests/test_rca.py` fails when a new rule arrives without one. A
+support case retrieved by meaning is another station's fault. The team's note is where the
+tests that tell a fault class's causes apart are written down.
+
+Two things the prompt budget asks of a note:
+
+* **Lead with the mechanism.** A note travels into a prompt as its first 400 bytes or so
+  (`MIN_NOTE_BYTES`), cut back to the last full sentence, so the sentence that explains
+  the fault goes first — inside the first 350 bytes — and the test for whether the note
+  applies goes after it. `phc2sys-handshake-unanswered` was written the other way round,
+  and the clause naming the mechanism (`ptp4l` answers only in its own domain) was cut
+  on every record of the case it was written for. `tests/test_rca.py` fails when a
+  note's excerpt at that size does not end on a full sentence.
+* **Tag what narrows.** Tags are matched against the record's own nouns, so `ptp4l` and
+  `phc2sys` match every incident this pipeline will ever produce, and an interface name
+  matches one host. File under rules and codes; tag the things that are not always true.
+
+Filing narrowly is rewarded: two notes matching the same finding tie on score, and the
+one filed under fewer things it does not match comes first.

@@ -1,0 +1,150 @@
+###############################################################################
+# Default values for the ptp-sync-rca Helm chart — the SMO half of PTP Sync RCA.
+#
+# This chart deploys NO models. The receiver calls one OpenAI-compatible endpoint
+# (the platform's LiteLLM by default) with analyst.{baseUrl,apiKey,model}.
+# The vDU half (detector, evidence tools, evidence model) runs on the base station
+# with Docker: the ptp-sync-rca-vdu use case.
+#
+#   receiver  accepts records on :8090, retrieves precedent, writes the reports
+#   wall      the incident wall over the same store (ClusterIP only: it has a
+#             delete-all button and nothing on it authenticates)
+#   tunnel    ssh -R (station -> receiver) and -L (tunnel:8081 -> station loopback),
+#             for when only tcp/22 exists between the SMO and the station; and,
+#             optionally, -R (station -> LiteLLM) for its evidence agent
+#   lab       the flow visualiser, watch-only
+###############################################################################
+
+image:
+  repository: ptp-sync-rca-smo
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# --- the RCA model ------------------------------------------------------------
+analyst:
+  # OpenAI-compatible endpoint, with or without /v1. A gateway that caps request
+  # bodies (an Envoy 413 at 32 KiB) is detected and the prompt shrunk to fit, at
+  # the cost of measurements left out — point this at the model's own Service to
+  # avoid that.
+  baseUrl: "http://litellm.litellm.svc.cluster.local:4000/v1"
+  apiKey: ""            # injected into the Secret as NP_LLM_KEY
+  model: ""             # REQUIRED — tested with gemma-4-26b-a4b-it
+  # Knowledge base: a directory in the image, 'erag:' (Enterprise RAG, needs
+  # erag.secretName), 'none', or a comma-separated mix.
+  kb: "pipeline/anomaly_notes"
+  # Seconds between sweeps of records that arrived without their evidence.
+  sweepSeconds: 60
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 2Gi}
+
+# Enterprise RAG gateway config (a Secret holding cluster_config.json with a "rag"
+# section). Optional: without it 'erag:' fails soft and reports carry no corpus
+# precedent. deploy.sh creates it from $ERAG_CONFIG.
+erag:
+  secretName: ""
+
+# --- the station ----------------------------------------------------------------
+station:
+  # The station's evidence loopback as the pods reach it. Ignored when the tunnel
+  # is enabled (then it is the tunnel's Service).
+  url: ""
+
+tunnel:
+  enabled: false
+  # Secret with keys `id` (private key) and `known_hosts`; deploy.sh creates it
+  # from the ssh config of the box it runs on. The host key is checked, never
+  # accepted blind.
+  sshSecret: ""
+  host: ""
+  user: root
+  port: 22
+  # The station's --to port on its box (it sends to 127.0.0.1:8090).
+  remotePort: 8090
+  # The station's loopback port on its box.
+  stationPort: 8081
+  # A second -R, for the station's evidence agent: 127.0.0.1:<remotePort> on the
+  # station -> target (host:port of LiteLLM). Off by default — the
+  # station runs its own evidence model; see ptp-sync-rca-vdu, NP_LOCAL_MODEL.
+  gateway:
+    enabled: false
+    remotePort: 4000
+    target: "litellm.litellm.svc.cluster.local:4000"
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 128Mi}
+
+# --- the store --------------------------------------------------------------------
+store:
+  # Directory on the volume; another name starts an empty wall, the old one stays.
+  dir: analyst
+  size: 5Gi
+  storageClass: ""      # empty = the cluster's default
+  existingClaim: ""
+  # ReadWriteOnce: receiver, wall and lab must share a node (local-path) — or give
+  # a ReadWriteMany class here.
+  accessMode: ReadWriteOnce
+
+wall:
+  enabled: true
+  # The header button that opens the lab (only drawn when lab.enabled): an http(s) URL,
+  # or ":PORT" — the lab on the host the browser reached the wall on, i.e. the local
+  # port the lab is port-forwarded to. Empty = no button.
+  labUrl: ":8084"
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 1Gi}
+
+# --- a SIMULATED station -------------------------------------------------------------
+# For a demo without PTP: the vDU half runs np-sim (ptp-sync-rca-vdu, NP_SIMULATE=true)
+# in place of the daemons, and the lab drives it — start its daemons, inject m05,
+# revert — instead of a station's fault menu. Needs lab.enabled. With the tunnel, a
+# second -L reaches the simulator on the station's loopback; without it, set url.
+simulation:
+  enabled: false
+  # The simulator's port on the station's loopback (ptp-sync-rca-vdu's NP_SIM_PORT).
+  stationPort: 8085
+  # Without the tunnel: the simulator as the pods reach it.
+  url: ""
+
+lab:
+  enabled: false
+  # The header button back to the wall, as wall.labUrl: http(s) URL or ":PORT".
+  wallUrl: ":8092"
+  # The fault trigger: press the station's own fault menu (ptp_perturb.sh) from the page,
+  # over ssh with the tunnel's key (needs tunnel.enabled). Off by default — it breaks a
+  # live base station on purpose. One fault at a time, by the script's own marker.
+  inject:
+    enabled: false
+    perturbScript: ""     # the menu on the station; empty = /home/achacko/ptp_perturb.sh
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 1Gi}
+
+# Cluster-internal traffic must bypass the corporate proxy
+noProxy: "localhost,127.0.0.1,.svc,.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+# Pin the pods to a node (used when the image only exists in one node's
+# containerd, e.g. built locally with nerdctl). Empty = schedule anywhere.
+nodeSelector: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# The receiver's /ingest (and /health), for stations that reach the cluster over
+# HTTPS rather than through the tunnel: an HTTPRoute on the platform gateway
+# (eg-gateway, TLS terminated there). Off by default: the ingest has NO
+# authentication — enable it only on a trusted network.
+httpRoute:
+  enabled: false
+  host: ""            # e.g. ptp-sync-rca-smo.solutions.ai  (<name>.<base_domain_name>)
+  gateway:
+    name: eg-gateway
+    namespace: envoy-gateway-system
+    sectionName: https
+  # The gateway-wide SecurityPolicy validates a LiteLLM key on every request, and a
+  # station ships its records without one: an empty route-level SecurityPolicy opts
+  # this route out (false = keep the key check; the station's ingest then fails).
+  bypassGatewayAuth: true

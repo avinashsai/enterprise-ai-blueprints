@@ -1,0 +1,130 @@
+{{- if .Values.tunnel.enabled }}
+{{- if not (and .Values.tunnel.sshSecret .Values.tunnel.host) }}
+{{- fail "tunnel.enabled needs tunnel.sshSecret and tunnel.host" }}
+{{- end }}
+{{- if and .Values.tunnel.gateway.enabled (not (regexMatch "^[^:/]+:[0-9]+$" .Values.tunnel.gateway.target)) }}
+{{- fail "tunnel.gateway.target must be host:port" }}
+{{- end }}
+# The link to the station, as a pod, for when only tcp/22 exists between the SMO
+# and the vDU box. Both directions ride one ssh session:
+#   -R  the station's --to (127.0.0.1:{{ .Values.tunnel.remotePort }} on its box) -> the receiver:8090
+#   -L  <release>-tunnel:8081 in this namespace -> the station's loopback port {{ .Values.tunnel.stationPort }}
+{{- if .Values.simulation.enabled }}
+#   -L  <release>-tunnel:8085 -> the SIMULATED station's control port {{ .Values.simulation.stationPort }} (the lab's presses)
+{{- end }}
+{{- if .Values.tunnel.gateway.enabled }}
+#   -R  127.0.0.1:{{ .Values.tunnel.gateway.remotePort }} on the station -> {{ .Values.tunnel.gateway.target }} (its evidence agent's model)
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ptprca.fullname" . }}-tunnel
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+    {{- include "ptprca.selector" (list . "tunnel") | nindent 4 }}
+spec:
+  replicas: 1
+  # Two tunnels would race for the same remote port: the second one's -R fails,
+  # and with ExitOnForwardFailure it exits and retries for as long as the first lives.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "ptprca.selector" (list . "tunnel") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ptprca.labels" . | nindent 8 }}
+        {{- include "ptprca.selector" (list . "tunnel") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "ptprca.serviceAccountName" . }}
+      # fsGroup makes the Secret's files (0440) readable by the group we run as.
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        # ssh refuses a key that its group can read, and a Secret volume cannot be
+        # owned by us: copy it into memory, ours and 0600, rather than run as root.
+        - name: key
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/bin/sh, -c]
+          args:
+            - install -m 0600 /etc/np/ssh-secret/id /etc/np/ssh/id &&
+              install -m 0644 /etc/np/ssh-secret/known_hosts /etc/np/ssh/known_hosts
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            {{- toYaml .Values.tunnel.resources | nindent 12 }}
+          volumeMounts:
+            - {name: ssh-secret, mountPath: /etc/np/ssh-secret, readOnly: true}
+            - {name: ssh, mountPath: /etc/np/ssh}
+      containers:
+        - name: ssh
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          # ssh looks for ~/.ssh; the root filesystem is read-only.
+          env:
+            - {name: HOME, value: /tmp}
+          command: [/bin/sh, -c]
+          # A retry loop inside the container rather than restarts of it: a dropped
+          # session comes back in 5 s instead of after the kubelet's growing back-off.
+          args:
+            - |
+              while true; do
+                echo "[tunnel] connecting to {{ .Values.tunnel.user }}@{{ .Values.tunnel.host }} (-R {{ .Values.tunnel.remotePort }}, -L 8081)"
+                ssh -N -i /etc/np/ssh/id \
+                  -o UserKnownHostsFile=/etc/np/ssh/known_hosts -o StrictHostKeyChecking=yes \
+                  -o BatchMode=yes -o ExitOnForwardFailure=yes \
+                  -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+                  -R {{ .Values.tunnel.remotePort }}:{{ include "ptprca.fullname" . }}-receiver:8090 \
+                  {{- if .Values.tunnel.gateway.enabled }}
+                  -R {{ .Values.tunnel.gateway.remotePort }}:{{ .Values.tunnel.gateway.target }} \
+                  {{- end }}
+                  -L 0.0.0.0:8081:127.0.0.1:{{ .Values.tunnel.stationPort }} \
+                  {{- if .Values.simulation.enabled }}
+                  -L 0.0.0.0:8085:127.0.0.1:{{ .Values.simulation.stationPort }} \
+                  {{- end }}
+                  -p {{ .Values.tunnel.port }} {{ .Values.tunnel.user }}@{{ .Values.tunnel.host }}
+                echo "[tunnel] dropped (rc $?), retrying in 5s"
+                sleep 5
+              done
+          ports:
+            - {name: station, containerPort: 8081}
+            {{- if .Values.simulation.enabled }}
+            - {name: sim, containerPort: 8085}
+            {{- end }}
+          # Ready = the -L end is listening, which ssh only does once the session is up.
+          readinessProbe:
+            tcpSocket: {port: station}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.tunnel.resources | nindent 12 }}
+          volumeMounts:
+            - {name: ssh, mountPath: /etc/np/ssh, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: ssh-secret
+          secret: {secretName: {{ .Values.tunnel.sshSecret }}, defaultMode: 0440}
+        - name: ssh
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ptprca.fullname" . }}-tunnel
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ptprca.selector" (list . "tunnel") | nindent 4 }}
+  ports:
+    - {name: station, port: 8081, targetPort: station, protocol: TCP}
+    {{- if .Values.simulation.enabled }}
+    - {name: sim, port: 8085, targetPort: sim, protocol: TCP}
+    {{- end }}
+{{- end }}

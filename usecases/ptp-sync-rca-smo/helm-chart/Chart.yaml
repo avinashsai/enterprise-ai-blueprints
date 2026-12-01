@@ -1,0 +1,10 @@
+apiVersion: v2
+name: ptp-sync-rca-smo
+description: >-
+  The SMO half of PTP Sync RCA: receives anomaly records and read-only evidence
+  from PTP-synchronised base stations (the ptp-sync-rca-vdu use case), and writes root-cause reports with an
+  LLM over the team's notes and, optionally, Enterprise RAG. Incident wall, an
+  optional ssh tunnel to the station, an optional flow visualiser. Deploys no models.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
