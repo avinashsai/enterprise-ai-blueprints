@@ -168,6 +168,8 @@ auto_discover_services() {
         warn "Discovered Redis without credentials: $REDIS_URL — set REDIS_URL if it needs a password."; }
     fi
   fi
+  # Best-effort: a service that is not there must not end the run (set -e).
+  return 0
 }
 
 # ---------------------------------------------------------------------------
