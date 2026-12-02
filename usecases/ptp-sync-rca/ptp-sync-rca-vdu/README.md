@@ -4,9 +4,10 @@ Root-cause reports for PTP-synchronised RAN base stations. A base station's PTP 
 a report an engineer can act on comes out: what broke, when, what was measured about it,
 what to check next — and, explicitly, what could **not** be measured.
 
-The pipeline has two halves, deployed as two use cases, each where it has to run:
+The pipeline has two halves, two directories of the one use case [`ptp-sync-rca`](../), each
+deployed where it has to run. `./deploy-usecase.sh ptp-sync-rca --mode <mode>` picks the half:
 
-| Use case | Half | Mode | Where |
+| Directory | Half | Mode | Where |
 |---|---|---|---|
 | **`ptp-sync-rca-vdu`** (this one) | vDU / base station | `--mode docker` only | on the station, next to `ptp4l` / `phc2sys` |
 | [`ptp-sync-rca-smo`](../ptp-sync-rca-smo/) | SMO | `--mode kubernetes` only | the Intel® Agent Toolkit cluster (Toolkit Manager 1.2) |
@@ -88,7 +89,7 @@ builds its image from it too.
 ## Quick Start
 
 Clone this repository on the base station first. This half uses only `deploy-usecase.sh`,
-`scripts/` and `usecases/ptp-sync-rca-vdu/` from it. Run the commands from the repository
+`scripts/`, `usecases/ptp-sync-rca/deploy.sh` and `usecases/ptp-sync-rca/ptp-sync-rca-vdu/` from it. Run the commands from the repository
 root:
 
 ```bash
@@ -96,10 +97,10 @@ root:
 export NP_SIMULATE=false
 export NP_PTP4L_LOG=/var/log/ptp/ptp4l.log NP_PHC2SYS_LOG=/var/log/ptp/phc2sys.log
 export NP_PROFILE_FILE=/etc/ptp-sync-rca/my-station.json
-./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+./deploy-usecase.sh ptp-sync-rca --mode docker
 
-./usecases/ptp-sync-rca-vdu/deploy.sh --status      # what runs, what answers
-python3 usecases/ptp-sync-rca-vdu/examples/example_client.py
+./usecases/ptp-sync-rca/ptp-sync-rca-vdu/deploy.sh --status      # what runs, what answers
+python3 usecases/ptp-sync-rca/ptp-sync-rca-vdu/examples/example_client.py
 ```
 
 Then deploy [ptp-sync-rca-smo](../ptp-sync-rca-smo/) with `PTP_STATION_SSH` pointing here;
@@ -122,12 +123,12 @@ clean-up. In short:
 
 ```bash
 # on the vDU box (no PTP needed)
-NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca --mode docker
 #   less than ~32 GB RAM / 16 cores for the local evidence model? add NP_LOCAL_MODEL=false NP_EVIDENCE_LLM=
 
 # on the SMO side
 PTP_SIMULATION=true PTP_STATION_SSH=root@<this box> PTP_SSH_KEY=<tunnel key> \
-  ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes
+  ./deploy-usecase.sh ptp-sync-rca --mode kubernetes
 kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-lab 8084:8084   # → http://127.0.0.1:8084
 ```
 
@@ -209,7 +210,7 @@ and here:
 NP_LOCAL_MODEL=false \
 NP_EVIDENCE_LLM='<model registered in LiteLLM>@http://127.0.0.1:4000/v1' \
 NP_EVIDENCE_LLM_KEY=<LiteLLM key> \
-  ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+  ./deploy-usecase.sh ptp-sync-rca --mode docker
 ```
 
 While the tunnel is down the station then gathers deterministic evidence only, and each
@@ -263,8 +264,8 @@ curl -s --noproxy '*' -X POST http://127.0.0.1:8083/mcp -H 'Content-Type: applic
 On the station, after `deploy.sh`:
 
 ```bash
-python3 usecases/ptp-sync-rca-vdu/examples/example_client.py   # health, tools/list, one measurement
-bash    usecases/ptp-sync-rca-vdu/examples/example_client.sh    # the same with curl
+python3 usecases/ptp-sync-rca/ptp-sync-rca-vdu/examples/example_client.py   # health, tools/list, one measurement
+bash    usecases/ptp-sync-rca/ptp-sync-rca-vdu/examples/example_client.sh    # the same with curl
 ```
 
 `example_client.py` lists every tool with the devices this station's profile allows it,
@@ -278,7 +279,7 @@ agent asks for it (`--tool NAME` for another tool without required arguments).
 `docker-compose.yml` can be run by hand with the committed defaults:
 
 ```bash
-cd usecases/ptp-sync-rca-vdu
+cd usecases/ptp-sync-rca/ptp-sync-rca-vdu
 docker compose --env-file config/ptp-sync-rca-vdu.env --profile local-model up -d --build
 docker compose --env-file config/ptp-sync-rca-vdu.env logs -f np-station
 ```
@@ -286,7 +287,7 @@ docker compose --env-file config/ptp-sync-rca-vdu.env logs -f np-station
 The detector runs without Docker or a station against any linuxptp log:
 
 ```bash
-cd usecases/ptp-sync-rca-vdu/src
+cd usecases/ptp-sync-rca/ptp-sync-rca-vdu/src
 python3 -m pipeline detect --log /var/log/ptp/ptp4l.log --profile pipeline/du_profiles/ptp-gnrd.json --json
 python3 -m pipeline --help
 ```

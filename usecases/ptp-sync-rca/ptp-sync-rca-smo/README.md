@@ -4,9 +4,10 @@ Root-cause reports for PTP-synchronised RAN base stations. A base station's PTP 
 a report an engineer can act on comes out: what broke, when, what was measured about it,
 what to check next — and, explicitly, what could **not** be measured.
 
-The pipeline has two halves, deployed as two use cases, each where it has to run:
+The pipeline has two halves, two directories of the one use case [`ptp-sync-rca`](../), each
+deployed where it has to run. `./deploy-usecase.sh ptp-sync-rca --mode <mode>` picks the half:
 
-| Use case | Half | Mode | Where |
+| Directory | Half | Mode | Where |
 |---|---|---|---|
 | **`ptp-sync-rca-smo`** (this one) | SMO | `--mode kubernetes` only | the Intel® Agent Toolkit cluster (Toolkit Manager 1.2) |
 | [`ptp-sync-rca-vdu`](../ptp-sync-rca-vdu/) | vDU / base station | `--mode docker` only | on the station, next to `ptp4l` / `phc2sys` |
@@ -62,7 +63,7 @@ another), which also documents the station side.
 ## Prerequisites
 
 - Intel® Agent Toolkit installed by Toolkit Manager (see
-  [../../docs/toolkit-manager-setup.md](../../docs/toolkit-manager-setup.md)), with an RCA model
+  [../../../docs/toolkit-manager-setup.md](../../../docs/toolkit-manager-setup.md)), with an RCA model
   registered in LiteLLM — tested with `gemma-4-26b-a4b-it`. Any OpenAI-compatible endpoint
   works (`PTP_ANALYST_URL`).
 - The namespace (`ptp-sync-rca-smo`) in `litellm_allowed_namespaces`
@@ -86,10 +87,10 @@ A real base station. Simulation is the default, so both halves turn it off expli
 export PTP_SIMULATION=false                 # a real station (the default is a simulated one)
 export PTP_STATION_SSH=my-station           # ssh target (an ~/.ssh/config alias works)
 export PTP_ANALYST_MODEL=gemma-4-26b-a4b-it
-./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes
+./deploy-usecase.sh ptp-sync-rca --mode kubernetes
 
 # 2. vDU — on the base station (see ../ptp-sync-rca-vdu/README.md)
-NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca --mode docker
 
 # 3. The incident wall (and, with PTP_LAB=true, the lab)
 kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-wall 8092:8092   # → http://127.0.0.1:8092
@@ -102,7 +103,7 @@ one. Each opens the other page on the host the browser is on, at the port above
 those to match.
 
 Order does not matter: a station that starts first spools its records until the tunnel is
-there. `usecases/ptp-sync-rca-smo/deploy.sh` is the same without the root script, and takes
+there. `usecases/ptp-sync-rca/ptp-sync-rca-smo/deploy.sh` is the same without the root script, and takes
 `--status` and `--down` (`helm uninstall`; the store volume is kept).
 
 ---
@@ -128,7 +129,8 @@ The cluster needs the [Prerequisites](#prerequisites) above: an RCA model in Lit
 the namespace `ptp-sync-rca-smo` in `litellm_allowed_namespaces`.
 
 **1. The code, on both boxes.** Clone this repository on each. The vDU box only uses
-`deploy-usecase.sh`, `scripts/` and `usecases/ptp-sync-rca-vdu/`. Every command below
+`deploy-usecase.sh`, `scripts/`, `usecases/ptp-sync-rca/deploy.sh` and
+`usecases/ptp-sync-rca/ptp-sync-rca-vdu/`. Every command below
 runs from the repository root.
 
 **2. A key for the tunnel.** Make it on the SMO box, for the tunnel alone, because it ends up
@@ -157,7 +159,7 @@ ssh -i ~/.ssh/ptp-sync-rca-tunnel -N root@<vdu box>
 **3. The vDU half, on the vDU box.**
 
 ```bash
-NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca --mode docker
 ```
 
 By default this also starts the station's own evidence model: vLLM on CPU, which needs about
@@ -166,7 +168,7 @@ Face cache. On a smaller box, gather the evidence without a model. The RCA model
 still writes the report:
 
 ```bash
-NP_SIMULATE=true NP_LOCAL_MODEL=false NP_EVIDENCE_LLM= ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+NP_SIMULATE=true NP_LOCAL_MODEL=false NP_EVIDENCE_LLM= ./deploy-usecase.sh ptp-sync-rca --mode docker
 ```
 
 It ends with a status block. `tools`, `sim` and `station` answer `{"ok":true…}`. `receiver`
@@ -179,7 +181,7 @@ then.
 PTP_SIMULATION=true \
 PTP_STATION_SSH=root@<vdu box> PTP_SSH_KEY=~/.ssh/ptp-sync-rca-tunnel \
 PTP_ANALYST_MODEL=<the RCA model's name in LiteLLM> \
-  ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes
+  ./deploy-usecase.sh ptp-sync-rca --mode kubernetes
 ```
 
 The first run builds the image, which takes a few minutes. It ends with a status block,
@@ -208,13 +210,13 @@ kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-wall 8092:8092    
 **7. Cleaning up.**
 
 ```bash
-./usecases/ptp-sync-rca-smo/deploy.sh --down        # SMO box; the namespace, its Secrets and the store volume stay
-./usecases/ptp-sync-rca-vdu/deploy.sh --down        # vDU box; the evidence model and $NP_WORK stay
+./usecases/ptp-sync-rca/ptp-sync-rca-smo/deploy.sh --down        # SMO box; the namespace, its Secrets and the store volume stay
+./usecases/ptp-sync-rca/ptp-sync-rca-vdu/deploy.sh --down        # vDU box; the evidence model and $NP_WORK stay
 ```
 
 Then remove the key's line from the vDU box's `authorized_keys`.
 `kubectl delete namespace ptp-sync-rca-smo` removes everything on the cluster, store
-included. `docker compose --project-directory usecases/ptp-sync-rca-vdu --profile local-model down`
+included. `docker compose --project-directory usecases/ptp-sync-rca/ptp-sync-rca-vdu --profile local-model down`
 stops the evidence model.
 
 ### Without ssh (lab networks only)
@@ -230,12 +232,12 @@ receiver's address:
 PTP_SIMULATION=true PTP_TUNNEL=false \
 PTP_STATION_URL=http://<vdu box ip>:8081 PTP_SIM_URL=http://<vdu box ip>:8085 \
 PTP_ANALYST_MODEL=<the RCA model's name in LiteLLM> \
-  ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes
+  ./deploy-usecase.sh ptp-sync-rca --mode kubernetes
 kubectl -n ptp-sync-rca-smo get svc ptp-sync-rca-smo-receiver -o jsonpath='{.spec.clusterIP}'
 
 # vDU box
 NP_SIMULATE=true NP_TO=http://<that ClusterIP>:8090 NP_SERVE_BIND=0.0.0.0 NP_SIM_BIND=0.0.0.0 \
-  ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+  ./deploy-usecase.sh ptp-sync-rca --mode docker
 ```
 
 Bind `0.0.0.0`, not one address. The tool server and the health checks reach the station
@@ -304,10 +306,10 @@ is down. To use the platform's LiteLLM instead:
 
 ```bash
 # here
-PTP_TUNNEL_GATEWAY=true ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes
+PTP_TUNNEL_GATEWAY=true ./deploy-usecase.sh ptp-sync-rca --mode kubernetes
 # on the station
 NP_LOCAL_MODEL=false NP_EVIDENCE_LLM='<model>@http://127.0.0.1:4000/v1' NP_EVIDENCE_LLM_KEY=<key> \
-  ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker
+  ./deploy-usecase.sh ptp-sync-rca --mode docker
 ```
 
 While the tunnel is down the station then gathers deterministic evidence only.
@@ -351,7 +353,7 @@ waits for the RCA report and prints it:
 
 ```bash
 kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-receiver 8090:8090 &
-python3 usecases/ptp-sync-rca-smo/examples/example_client.py http://127.0.0.1:8090
+python3 usecases/ptp-sync-rca/ptp-sync-rca-smo/examples/example_client.py http://127.0.0.1:8090
 ```
 
 ```
@@ -374,15 +376,15 @@ This half runs on Kubernetes only (`--mode docker` refuses, and points at
 `ptp-sync-rca-vdu`). To render or check the chart without a cluster:
 
 ```bash
-helm lint usecases/ptp-sync-rca-smo/helm-chart --set analyst.model=x
-helm template t usecases/ptp-sync-rca-smo/helm-chart --set analyst.model=x \
+helm lint usecases/ptp-sync-rca/ptp-sync-rca-smo/helm-chart --set analyst.model=x
+helm template t usecases/ptp-sync-rca/ptp-sync-rca-smo/helm-chart --set analyst.model=x \
   --set tunnel.enabled=true --set tunnel.sshSecret=s --set tunnel.host=h
 ```
 
 The pipeline itself is standard-library Python; the analyst runs by hand against a store:
 
 ```bash
-cd usecases/ptp-sync-rca-vdu/src
+cd usecases/ptp-sync-rca/ptp-sync-rca-vdu/src
 python3 -m pipeline analyze --store /path/to/store --print-report
 python3 -m pipeline --help
 ```

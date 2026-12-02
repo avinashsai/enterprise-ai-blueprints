@@ -13,7 +13,7 @@ Usage:
     python3 example_client.py [RECEIVER_URL] [--wait SECONDS]
 
 RECEIVER_URL defaults to http://127.0.0.1:8090 — after
-`./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes`, forward it first:
+`./deploy-usecase.sh ptp-sync-rca --mode kubernetes`, forward it first:
     kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-receiver 8090:8090
 
 Standard library only, like the pipeline. No proxy is used: the receiver is on

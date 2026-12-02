@@ -366,7 +366,9 @@ its `deploy.sh` handles in a header line:
 
 The dispatcher then runs `deploy.sh --mode <mode>` for every mode (its deploy.sh
 refuses the ones it does not list), and skips the unlisted modes on `--all`.
-`ptp-sync-rca-smo` (Kubernetes only) and `ptp-sync-rca-vdu` (Docker only) do this.
+`ptp-sync-rca` does this (`# deploy-modes: docker kubernetes`): its `deploy.sh` hands
+`--mode kubernetes` to its SMO half and `--mode docker` to its vDU half, two
+subdirectories of one use case.
 
 ---
 

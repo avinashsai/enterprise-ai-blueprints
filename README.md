@@ -72,7 +72,7 @@ cluster (most endpoints are auto-discovered), and deploy.
       │   • coding-agent (LangGraph) │
       │   • customer-support-agent   │
       │   • deep-research-agent      │
-      │   • ptp-sync-rca-smo / -vdu  │
+      │   • ptp-sync-rca (SMO + vDU) │
       │   • (your use case here)     │
       └──────────────────────────────┘
 ```
@@ -146,8 +146,8 @@ in-cluster service URLs.
 | [coding-agent](usecases/coding-agent/) | Intel® Agent Toolkit | AI coding assistant (LangGraph) that writes and runs Python in Agent Sandbox pods; API-only (OpenAI-compatible `/v1/chat/completions` + `/v1/responses`, bearer token), host `coding-agent-langgraph.<base>` | 8090 (API) | [README](usecases/coding-agent/README.md) |
 | [customer-support-agent](usecases/customer-support-agent/) | Intel® Agent Toolkit | E-commerce support agent with 40 tools over a SQLite demo DB, RediSearch long-term memory (`bge-base-en` embeddings) and parallel tool execution; **no user auth**, host `customer-support-agent.<base>` | 8501 (Streamlit UI), 8502 (API) | [README](usecases/customer-support-agent/README.md) |
 | [deep-research-agent](usecases/deep-research-agent/) | Intel® Agent Toolkit | Autonomous web-research agent (LangGraph) that searches the web (Tavily key required), scores sources and writes a cited report, streamed over SSE; host `deep-research-agent.<base>` (+ optional `-dashboard`) | 8081 (UI + API), 8082 (dashboard) | [README](usecases/deep-research-agent/README.md) |
-| [ptp-sync-rca-smo](usecases/ptp-sync-rca-smo/) | Intel® Agent Toolkit | Root-cause reports for PTP-synchronised RAN base stations, SMO half: receives anomaly records and evidence from the station, writes the RCA over LiteLLM (team notes + optional Enterprise RAG), incident wall, ssh tunnel to the station. **Kubernetes only**; wall/lab by port-forward, optional HTTPRoute for `/ingest` | 8090 (receiver), 8092 (wall), 8084 (lab) | [README](usecases/ptp-sync-rca-smo/README.md) |
-| [ptp-sync-rca-vdu](usecases/ptp-sync-rca-vdu/) | Intel® Agent Toolkit | The base-station half of the above: a deterministic detector over the `ptp4l`/`phc2sys` logs, read-only diagnostics over MCP, and a small evidence model (local by default, or LiteLLM through the tunnel). **Docker only, run on the station** — or, with `NP_SIMULATE=true`, on any box against a simulated station | 8081 (station), 8083 (tools), loopback only | [README](usecases/ptp-sync-rca-vdu/README.md) |
+| [ptp-sync-rca](usecases/ptp-sync-rca/) | Intel® Agent Toolkit | Root-cause reports for PTP-synchronised RAN base stations, in two halves. [SMO half](usecases/ptp-sync-rca/ptp-sync-rca-smo/) (`--mode kubernetes`): receives anomaly records and evidence from the station, writes the RCA over LiteLLM (team notes + optional Enterprise RAG), incident wall, ssh tunnel to the station. **Kubernetes only**; wall/lab by port-forward, optional HTTPRoute for `/ingest` | 8090 (receiver), 8092 (wall), 8084 (lab) | [README](usecases/ptp-sync-rca/ptp-sync-rca-smo/README.md) |
+| | | [vDU half](usecases/ptp-sync-rca/ptp-sync-rca-vdu/) of `ptp-sync-rca` (`--mode docker`): a deterministic detector over the `ptp4l`/`phc2sys` logs, read-only diagnostics over MCP, and a small evidence model (local by default, or LiteLLM through the tunnel). **Docker only, run on the station** — or, with `NP_SIMULATE=true`, on any box against a simulated station | 8081 (station), 8083 (tools), loopback only | [README](usecases/ptp-sync-rca/ptp-sync-rca-vdu/README.md) |
 
 > **Categories** group blueprints by the primary capability they demonstrate
 > (e.g. `Intel® Agent Toolkit`, `Intel® Inference Toolkit`, `RAG`). Adding a use case? Pick or propose
@@ -192,8 +192,8 @@ Every blueprint supports two modes: **Kubernetes** (cluster) and **Docker**
 # Dispatcher — auto-discovers LiteLLM, Redis, sandbox token, Langfuse keys and the base domain
 ./deploy-usecase.sh coding-agent-maf  --mode kubernetes
 ./deploy-usecase.sh banking-assistant --mode kubernetes
-./deploy-usecase.sh ptp-sync-rca-smo  --mode kubernetes    # Kubernetes only; a SIMULATED station by default
-PTP_SIMULATION=false ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes  # ...paired with a real base station
+./deploy-usecase.sh ptp-sync-rca      --mode kubernetes    # its SMO half; a SIMULATED station by default
+PTP_SIMULATION=false ./deploy-usecase.sh ptp-sync-rca --mode kubernetes  # ...paired with a real base station
 
 # ptp-sync-rca-smo: the RCA model (overrides MODEL_NAME for it alone) and the base
 # station its ssh tunnel connects to. ptp-sync-rca-vdu runs on that station; the
@@ -210,17 +210,17 @@ PTP_SIMULATION=false ./deploy-usecase.sh ptp-sync-rca-smo --mode kubernetes  # .
 ```bash
 ./deploy-usecase.sh coding-agent-maf  --mode docker
 ./deploy-usecase.sh banking-assistant --mode docker
-./deploy-usecase.sh ptp-sync-rca-vdu  --mode docker        # Docker only; a SIMULATED station by default
-NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker  # ON a real base station
+./deploy-usecase.sh ptp-sync-rca      --mode docker        # its vDU half; a SIMULATED station by default
+NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca --mode docker  # ON a real base station
 ```
 
-`ptp-sync-rca-smo` and `ptp-sync-rca-vdu` are two halves of one pipeline, each with the one
-mode it runs in (`# deploy-modes:` in its `deploy.sh`); on `--all` the half that does not run
-in the chosen mode is skipped. Simulation is the default (`PTP_SIMULATION=true`,
+`ptp-sync-rca` is one pipeline in two halves, and the mode picks the half:
+`--mode kubernetes` deploys the SMO (`ptp-sync-rca-smo/`, namespace `ptp-sync-rca-smo`), and
+`--mode docker` deploys the vDU on the box it runs on (`ptp-sync-rca-vdu/`). Simulation is the default (`PTP_SIMULATION=true`,
 `NP_SIMULATE=true`): both halves run against a simulated station, with no PTP needed.
-With `NP_SIMULATE=false`, `ptp-sync-rca-vdu` is skipped on `--all` on a box with no `ptp4l`
+With `NP_SIMULATE=false`, the vDU half is skipped on `--all` on a box with no `ptp4l`
 log. For a first deployment, see the step-by-step guide in
-[ptp-sync-rca-smo](usecases/ptp-sync-rca-smo/README.md#step-by-step-the-first-time).
+[ptp-sync-rca](usecases/ptp-sync-rca/ptp-sync-rca-smo/README.md#step-by-step-the-first-time).
 
 ### Per-use-case script
 
@@ -277,16 +277,19 @@ and warns if the namespace is not yet in `litellm_allowed_namespaces`.
     │   └── ...
     ├── deep-research-agent/
     │   └── ...
-    ├── ptp-sync-rca-smo/      # PTP anomaly RCA, SMO half (Kubernetes only)
-    │   ├── config/            # ptp-sync-rca-smo.env: every setting, with its default
-    │   ├── examples/          # a recorded incident, shipped like a station does
-    │   ├── helm-chart/        # receiver, wall, ssh tunnel, lab
-    │   └── src/               # Dockerfile (built from the vDU's pipeline/)
-    └── ptp-sync-rca-vdu/      # PTP anomaly RCA, base-station half (Docker only)
-        ├── config/            # ptp-sync-rca-vdu.env: every setting, with its default
-        ├── docker-compose.yml # feed, tool server, station, evidence model
-        ├── examples/
-        └── src/               # pipeline/ (stdlib Python, both halves), Dockerfile, run.sh
+    └── ptp-sync-rca/          # PTP anomaly RCA, one use case in two halves
+        ├── README.md
+        ├── deploy.sh          # --mode kubernetes -> the SMO half, --mode docker -> the vDU half
+        ├── ptp-sync-rca-smo/  # SMO half (Kubernetes only)
+        │   ├── config/        # ptp-sync-rca-smo.env: every setting, with its default
+        │   ├── examples/      # a recorded incident, shipped like a station does
+        │   ├── helm-chart/    # receiver, wall, ssh tunnel, lab
+        │   └── src/           # Dockerfile (built from the vDU's pipeline/)
+        └── ptp-sync-rca-vdu/  # base-station half (Docker only)
+            ├── config/        # ptp-sync-rca-vdu.env: every setting, with its default
+            ├── docker-compose.yml # feed, tool server, station, evidence model
+            ├── examples/
+            └── src/           # pipeline/ (stdlib Python, both halves), Dockerfile, run.sh
 ```
 
 Use cases live **flat** under `usecases/<name>/`; the dispatcher and the CI

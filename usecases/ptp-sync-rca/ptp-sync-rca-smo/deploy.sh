@@ -67,7 +67,7 @@ warn()    { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 die()     { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 
 # shellcheck source=scripts/toolkit-manager-lib.sh
-source "${SCRIPT_DIR}/../../scripts/toolkit-manager-lib.sh"
+source "${SCRIPT_DIR}/../../../scripts/toolkit-manager-lib.sh"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -213,7 +213,7 @@ build_smo_image() {
         ns_args=(--namespace k8s.io)
         [[ "$(id -u)" -ne 0 ]] && build_cmd=(sudo nerdctl)
         # Install/start buildkitd + pre-stage the base image if needed.
-        CONTAINER_TOOL="${tool}" "${SCRIPT_DIR}/../../scripts/ensure-image-builder.sh" "${SRC_DIR}/Dockerfile"
+        CONTAINER_TOOL="${tool}" "${SCRIPT_DIR}/../../../scripts/ensure-image-builder.sh" "${SRC_DIR}/Dockerfile"
     fi
     local proxy_args=() v
     for v in http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY; do
@@ -489,10 +489,10 @@ deploy_smo() {
         tm_print_gateway_hint "${ingress_host}"
     fi
     if [[ "$simulation" == "true" ]]; then
-        echo "  Next:     on the vDU box, NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker"
+        echo "  Next:     on the vDU box, NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca --mode docker"
         echo "            then open the lab, press 'start the simulated daemons', wait for 'synchronised', press m05"
     else
-        echo "  Next:     on the station, NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker"
+        echo "  Next:     on the station, NP_SIMULATE=false ./deploy-usecase.sh ptp-sync-rca --mode docker"
     fi
     if [[ "$gw_forward" == "true" ]]; then
         echo "            with NP_LOCAL_MODEL=false NP_EVIDENCE_LLM='<model>@http://127.0.0.1:${PTP_TUNNEL_GATEWAY_PORT:-4000}/v1' NP_EVIDENCE_LLM_KEY=<key>"

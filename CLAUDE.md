@@ -39,11 +39,10 @@ Current use cases (directory = namespace; host in parentheses):
 - `coding-agent` (`coding-agent-langgraph.<base>`, release `coding-agent-langgraph`): LangGraph, Agent Sandbox code execution, API-only with a Bearer `DEVUI_AUTH_TOKEN`.
 - `customer-support-agent` (`customer-support-agent.<base>`): Streamlit UI at `/`, FastAPI at `/api`+`/v1`, SQLite demo data, RediSearch memory with the `bge-base-en` embedding model. It has **no user auth**.
 - `deep-research-agent` (`deep-research-agent.<base>`, optional `-dashboard` host): LangGraph web research; needs `TAVILY_API_KEY`; SQLite on a PVC; 3600s route timeout for SSE.
-- `ptp-sync-rca-smo` (no host by default; optional HTTPRoute `ptp-sync-rca-smo.<base>` for `/ingest`): PTP anomaly RCA, SMO half — receiver + RCA over LiteLLM, incident wall, ssh tunnel to the station, optional lab. **Kubernetes only**; image built from the vDU's `src/pipeline`.
-- `ptp-sync-rca-vdu` (no cluster resources): the base-station half — detector, read-only MCP tools, evidence model. **Docker only, on the station**. Simulation is the default for both halves (`NP_SIMULATE=true` / `PTP_SIMULATION=true`); a real station sets them to `false`.
+- `ptp-sync-rca` (namespace `ptp-sync-rca-smo`, not the directory name; no host by default, optional HTTPRoute `ptp-sync-rca-smo.<base>` for `/ingest`): PTP anomaly RCA in two halves under one directory, and the mode picks the half. `--mode kubernetes` deploys `ptp-sync-rca-smo/`: receiver + RCA over LiteLLM, incident wall, ssh tunnel to the station, optional lab; its image is built from the vDU's `src/pipeline`. `--mode docker` deploys `ptp-sync-rca-vdu/`: detector, read-only MCP tools, evidence model, **on the station**. Simulation is the default for both halves (`NP_SIMULATE=true` / `PTP_SIMULATION=true`); a real station sets them to `false`.
 
-The two `ptp-sync-rca-*` deploy.sh files carry `# deploy-modes: <mode>`: the dispatcher then runs them with
-`--mode` in every mode (Docker included) and skips the other mode on `--all`.
+`usecases/ptp-sync-rca/deploy.sh` carries `# deploy-modes: docker kubernetes`, so the dispatcher runs it with
+`--mode` in every mode (Docker included); it hands over to the half for that mode.
 
 `customer-support-agent` and `deep-research-agent` read `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`. Their
 deploy.sh maps the dispatcher's `OPENAI_BASE_URL`/`OPENAI_API_KEY`/`MODEL_NAME` onto those.

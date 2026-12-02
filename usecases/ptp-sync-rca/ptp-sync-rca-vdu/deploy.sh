@@ -196,8 +196,8 @@ deploy_vdu() {
         # failure: there is simply no PTP daemon here to watch.
         if [[ "${DEPLOY_ALL:-false}" == "true" && ! -f "$NP_PTP4L_LOG" ]]; then
             warn "Skipping ptp-sync-rca-vdu: no ptp4l log at ${NP_PTP4L_LOG}, so this box is not a base station."
-            warn "  Run './deploy-usecase.sh ptp-sync-rca-vdu --mode docker' on the station (NP_PTP4L_LOG names its log),"
-            warn "  or 'NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca-vdu --mode docker' for a simulated one."
+            warn "  Run './deploy-usecase.sh ptp-sync-rca --mode docker' on the station (NP_PTP4L_LOG names its log),"
+            warn "  or 'NP_SIMULATE=true ./deploy-usecase.sh ptp-sync-rca --mode docker' for a simulated one."
             return 0
         fi
         # -- the daemons' logs: they are yours, this only checks they are written ----
