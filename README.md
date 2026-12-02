@@ -146,8 +146,7 @@ in-cluster service URLs.
 | [coding-agent](usecases/coding-agent/) | Intel® Agent Toolkit | AI coding assistant (LangGraph) that writes and runs Python in Agent Sandbox pods; API-only (OpenAI-compatible `/v1/chat/completions` + `/v1/responses`, bearer token), host `coding-agent-langgraph.<base>` | 8090 (API) | [README](usecases/coding-agent/README.md) |
 | [customer-support-agent](usecases/customer-support-agent/) | Intel® Agent Toolkit | E-commerce support agent with 40 tools over a SQLite demo DB, RediSearch long-term memory (`bge-base-en` embeddings) and parallel tool execution; **no user auth**, host `customer-support-agent.<base>` | 8501 (Streamlit UI), 8502 (API) | [README](usecases/customer-support-agent/README.md) |
 | [deep-research-agent](usecases/deep-research-agent/) | Intel® Agent Toolkit | Autonomous web-research agent (LangGraph) that searches the web (Tavily key required), scores sources and writes a cited report, streamed over SSE; host `deep-research-agent.<base>` (+ optional `-dashboard`) | 8081 (UI + API), 8082 (dashboard) | [README](usecases/deep-research-agent/README.md) |
-| [ptp-sync-rca](usecases/ptp-sync-rca/) | Intel® Agent Toolkit | Root-cause reports for PTP-synchronised RAN base stations, in two halves. [SMO half](usecases/ptp-sync-rca/ptp-sync-rca-smo/) (`--mode kubernetes`): receives anomaly records and evidence from the station, writes the RCA over LiteLLM (team notes + optional Enterprise RAG), incident wall, ssh tunnel to the station. **Kubernetes only**; wall/lab by port-forward, optional HTTPRoute for `/ingest` | 8090 (receiver), 8092 (wall), 8084 (lab) | [README](usecases/ptp-sync-rca/ptp-sync-rca-smo/README.md) |
-| | | [vDU half](usecases/ptp-sync-rca/ptp-sync-rca-vdu/) of `ptp-sync-rca` (`--mode docker`): a deterministic detector over the `ptp4l`/`phc2sys` logs, read-only diagnostics over MCP, and a small evidence model (local by default, or LiteLLM through the tunnel). **Docker only, run on the station** — or, with `NP_SIMULATE=true`, on any box against a simulated station | 8081 (station), 8083 (tools), loopback only | [README](usecases/ptp-sync-rca/ptp-sync-rca-vdu/README.md) |
+| [ptp-sync-rca](usecases/ptp-sync-rca/) | Intel® Agent Toolkit | Root-cause reports for PTP-synchronised RAN base stations, in two halves that `--mode` picks. `--mode kubernetes` deploys the SMO half: the receiver and RCA analyst over LiteLLM (team notes + optional Enterprise RAG), the incident wall, the ssh tunnel to the station and the lab. `--mode docker` deploys the vDU half on the station: a deterministic detector over the `ptp4l`/`phc2sys` logs, read-only diagnostics over MCP, and a small evidence model. **A simulated station is the default**, so no PTP hardware is needed; `PTP_SIMULATION=false` / `NP_SIMULATE=false` for a real one | SMO: 8090 (receiver), 8092 (wall), 8084 (lab), by port-forward; vDU: 8081 (station), 8083 (tools), loopback only | [README](usecases/ptp-sync-rca/README.md) |
 
 > **Categories** group blueprints by the primary capability they demonstrate
 > (e.g. `Intel® Agent Toolkit`, `Intel® Inference Toolkit`, `RAG`). Adding a use case? Pick or propose
@@ -195,8 +194,8 @@ Every blueprint supports two modes: **Kubernetes** (cluster) and **Docker**
 ./deploy-usecase.sh ptp-sync-rca      --mode kubernetes    # its SMO half; a SIMULATED station by default
 PTP_SIMULATION=false ./deploy-usecase.sh ptp-sync-rca --mode kubernetes  # ...paired with a real base station
 
-# ptp-sync-rca-smo: the RCA model (overrides MODEL_NAME for it alone) and the base
-# station its ssh tunnel connects to. ptp-sync-rca-vdu runs on that station; the
+# ptp-sync-rca, SMO half: the RCA model (overrides MODEL_NAME for it alone) and the
+# station its ssh tunnel connects to. The vDU half (--mode docker) runs on that station; the
 # settings of both are in their config/*.env.
 #   export PTP_ANALYST_MODEL=gemma-4-26b-a4b-it
 #   export PTP_STATION_SSH=my-station
@@ -280,12 +279,12 @@ and warns if the namespace is not yet in `litellm_allowed_namespaces`.
     └── ptp-sync-rca/          # PTP anomaly RCA, one use case in two halves
         ├── README.md
         ├── deploy.sh          # --mode kubernetes -> the SMO half, --mode docker -> the vDU half
-        ├── ptp-sync-rca-smo/  # SMO half (Kubernetes only)
+        ├── ptp-sync-rca-smo/  # SMO half (--mode kubernetes)
         │   ├── config/        # ptp-sync-rca-smo.env: every setting, with its default
         │   ├── examples/      # a recorded incident, shipped like a station does
         │   ├── helm-chart/    # receiver, wall, ssh tunnel, lab
         │   └── src/           # Dockerfile (built from the vDU's pipeline/)
-        └── ptp-sync-rca-vdu/  # base-station half (Docker only)
+        └── ptp-sync-rca-vdu/  # vDU half, on the station (--mode docker)
             ├── config/        # ptp-sync-rca-vdu.env: every setting, with its default
             ├── docker-compose.yml # feed, tool server, station, evidence model
             ├── examples/
