@@ -93,9 +93,9 @@ class Receiver:
     # -- per kind ----------------------------------------------------------
     def _observation(self, observation: Observation) -> Accepted:
         with self._lock:
-            known = self._exists(observation.incident_id,
-                                 f"observation-{observation.record_seq:04d}.json")
-            path = self.store.put_observation(observation)
+            # A conflicting re-delivery raises ValueError, which accept() turns into a
+            # refusal (422): see Store.put_observation.
+            path, known = self.store.put_observation(observation)
         note = (f"seq {observation.record_seq}, "
                 f"{observation.emitted_because.value}, "
                 f"{observation.severity.value}")

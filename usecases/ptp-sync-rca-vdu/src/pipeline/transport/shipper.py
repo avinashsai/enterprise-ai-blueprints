@@ -39,6 +39,7 @@ from ..contracts import EvidenceBundle, Observation, Report
 from . import wire
 from .receiver import Receiver
 from .store import atomic_write
+from ..urls import require_http
 
 #: A spool this deep means the link has been down for a long time. The oldest records
 #: are dropped first: during an outage the newest state of the station is the useful one,
@@ -130,7 +131,8 @@ class HttpTransport:
             f"{self.base_url}/ingest", data=body,
             headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            require_http(request.full_url)
+            with urllib.request.urlopen(request, timeout=self.timeout_s) as response: # nosec B310 - scheme checked by require_http
                 if response.status >= 300:
                     raise TransportError(f"{self.base_url} answered {response.status}",
                                          response.status)

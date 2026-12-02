@@ -61,15 +61,15 @@ GNRD = os.environ.get("NP_GNRD", "PTP-GNRd")
 
 #: The operator's script, and the marker it uses to refuse a second overlapping fault.
 PERTURB = os.environ.get("NP_PERTURB", "/home/achacko/ptp_perturb.sh")
-ACTIVE = "/tmp/ptp_perturb_active_fault"
+ACTIVE = "/tmp/ptp_perturb_active_fault"  # nosec B108 - on the station, read over ssh: the operator script's own marker
 
 #: Option 10's own bookkeeping: the pid of the loop that respawns its stressor.
-STRESS_PIDFILE = "/tmp/ptp_perturb_cpu_stress.pid"
+STRESS_PIDFILE = "/tmp/ptp_perturb_cpu_stress.pid"  # nosec B108 - a path on the station, used in commands sent over ssh
 
 #: The dead-man's files on the station, and the only ones this module writes there: the
 #: log it prints into, and one flag per armed dead-man, holding its pid.
-DEADMAN_LOG = "/tmp/np_deadman.log"
-DEADMAN_ARMED = "/tmp/np_deadman_armed"
+DEADMAN_LOG = "/tmp/np_deadman.log"  # nosec B108 - a path on the station, used in commands sent over ssh
+DEADMAN_ARMED = "/tmp/np_deadman_armed"  # nosec B108 - a path on the station, used in commands sent over ssh
 
 PTP4L_LOG = os.environ.get("NP_PTP4L_LOG", "/home/ptp-ai/logs/ptp4l.log")
 PHC2SYS_LOG = os.environ.get("NP_PHC2SYS_LOG", "/home/ptp-ai/logs/phc2sys.log")
@@ -84,7 +84,7 @@ WRONG_PTP_IFACE = os.environ.get("NP_WRONG_PTP_IFACE", "enp27s0f1np1")
 #: swallows every key still owed to the menu. The shim suppresses exactly that one
 #: subcommand and execs the real tmux for every other, so the panes, domains and interfaces
 #: stay the operator's own.
-SHIM_DIR = "/tmp/np_sweep_bin"
+SHIM_DIR = "/tmp/np_sweep_bin"  # nosec B108 - a path on the station, used in commands sent over ssh
 
 #: Seconds one command on the station may take. A fault can starve the box the login runs
 #: on, and an ssh that times out mid-hold takes the caller's own revert with it.
@@ -239,7 +239,7 @@ def find(slug_or_key: str, family: str = STATION) -> Optional[Case]:
 def ssh(command: str, timeout: Optional[int] = None) -> Tuple[int, str]:
     """One command on the station. Returns (rc, stdout+stderr), never raises on rc."""
     timeout = SSH_TIMEOUT if timeout is None else timeout
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B607 - ssh from the image's PATH
         ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", GNRD, command],
         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
@@ -350,7 +350,7 @@ def drive_command(command: str, steps: Sequence[Tuple[str, str]],
     """
     #: How long one wait for output may last: the latency of a cancel.
     wait_s = 5.0 if cancel is None else 1.0
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # nosec B607 - ssh from the image's PATH
         ["ssh", "-tt", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", GNRD, command],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         bufsize=0)

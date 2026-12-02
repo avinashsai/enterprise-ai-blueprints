@@ -84,13 +84,17 @@ class DpllState:
             return True
         pin = _PIN.match(body)
         if pin:
+            dev, label = pin["dev"], pin["label"]
             if pin["key"] == "state":
-                dev, label = pin["dev"], pin["label"]
                 if pin["now"] == "connected":
                     self.following[dev] = label
                     self.last_input[dev] = label
                 elif self.following.get(dev) == label:
                     self.following.pop(dev, None)
+            elif (pin["key"] == "direction" and pin["now"] != "input"
+                  and self.following.get(dev) == label):
+                # An input turned into an output is no longer one the DPLL can follow.
+                self.following.pop(dev, None)
             if pin["was"] is not None:
                 self.pin_events.append((when, line.strip()))
             return True

@@ -4,6 +4,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "ptprca.fullname" . }}-receiver
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ptprca.labels" . | nindent 4 }}
     {{- include "ptprca.selector" (list . "receiver") | nindent 4 }}

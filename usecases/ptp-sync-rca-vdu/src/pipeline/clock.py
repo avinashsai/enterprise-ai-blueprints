@@ -40,7 +40,19 @@ def boot_id() -> str:
 
 
 def uptime_s() -> Optional[float]:
-    """Seconds since boot, on the clock the logs are stamped in."""
+    """Seconds since boot, on the clock the logs are stamped in: CLOCK_MONOTONIC.
+
+    Not ``/proc/uptime``: that one counts the time the machine was suspended and
+    CLOCK_MONOTONIC, which linuxptp and the DPLL feed stamp their lines with, does
+    not. After a suspend the two drift apart by the suspended time, fresh samples look
+    stale against the detector's ticks, and every date formed with
+    ``wall_offset_s`` is off by as much. ``/proc/uptime`` stays as the fallback for a
+    platform without CLOCK_MONOTONIC.
+    """
+    try:
+        return time.clock_gettime(time.CLOCK_MONOTONIC)
+    except (AttributeError, OSError):
+        pass
     try:
         with open(_UPTIME_PATH, encoding="ascii") as fh:
             return float(fh.read().split()[0])

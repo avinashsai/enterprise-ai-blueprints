@@ -40,6 +40,7 @@ from ..contracts import SCHEMA_VERSION, EvidenceBundle, dumps, schema_hash, to_d
 from ..guide import guide_sha
 from . import wire
 from .receiver import Receiver
+from ..urls import require_http
 from .store import Store
 
 #: Bodies above this are refused unread. A record is a couple of kilobytes; anything of
@@ -126,7 +127,8 @@ def check_peer(url: str, timeout_s: float = 5.0) -> List[str]:
     """
     target = f"{url.rstrip('/')}/health"
     try:
-        with urllib.request.urlopen(target, timeout=timeout_s) as response:
+        require_http(target)
+        with urllib.request.urlopen(target, timeout=timeout_s) as response: # nosec B310 - scheme checked by require_http
             theirs = json.loads(response.read().decode("utf-8", "replace"))
     except (urllib.error.URLError, OSError, http.client.HTTPException,
             ValueError) as exc:

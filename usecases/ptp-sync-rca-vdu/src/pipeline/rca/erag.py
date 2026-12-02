@@ -221,7 +221,7 @@ class Tokens:
         self.config = config
         self._opener = opener or _opener(config)
         self._lock = threading.Lock()
-        self._token = ""
+        self._token = ""  # nosec B105 - no token fetched yet, not a credential
         self._expires_at = 0.0
 
     def token(self) -> str:

@@ -88,7 +88,7 @@ def cmd_detect(args: argparse.Namespace) -> int:
     store = Store(args.store) if args.store else None
     for record in records:
         if store is not None:
-            store.put_observation(record)
+            store.put_observation(record, replace=True)
         print(_headline(record))
         for line in _detail_lines(record):
             print(line)

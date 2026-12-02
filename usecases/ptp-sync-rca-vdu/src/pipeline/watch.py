@@ -381,7 +381,7 @@ def _tee(existing: Optional[Callable], added: Callable) -> Callable:
         finally:
             try:
                 added(*args)
-            except Exception:                    # noqa: BLE001 - observability only
+            except Exception:                    # noqa: BLE001  # nosec B110 - observability only
                 pass
     return both
 

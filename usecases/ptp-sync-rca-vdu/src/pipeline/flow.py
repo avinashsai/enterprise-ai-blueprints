@@ -510,7 +510,7 @@ def note(log: Optional[FlowLog], stage: str, **kwargs: Any) -> None:
         return
     try:
         log.emit(stage, **kwargs)
-    except Exception:                            # noqa: BLE001 - observability only
+    except Exception:                            # noqa: BLE001  # nosec B110 - observability only
         pass
 
 

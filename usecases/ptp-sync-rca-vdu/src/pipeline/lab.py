@@ -666,7 +666,7 @@ class Lab:
 
 #: The header a press carries the page's token in. Custom on purpose: a cross-site page
 #: cannot set it without a preflight, and the preflight is never answered.
-TOKEN_HEADER = "X-Lab-Token"
+TOKEN_HEADER = "X-Lab-Token"  # nosec B105 - a header name, not a credential
 
 _TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{16,}")
 
@@ -919,7 +919,7 @@ def serve(lab: Lab, host: str = "127.0.0.1", port: int = DEFAULT_PORT,
         server.server_close()
 
 
-def page(poll_ms: int = DEFAULT_POLL_MS, token: str = "", wall_url: str = "") -> str:
+def page(poll_ms: int = DEFAULT_POLL_MS, token: str = "", wall_url: str = "") -> str:  # nosec B107 - an empty default: no token = a read-only page
     return (_PAGE_HTML.replace("__POLL_MS__", str(int(poll_ms)))
             .replace("__LAB_TOKEN__", json.dumps(token))
             .replace("__WALL_URL__", json.dumps(nav_link(wall_url))))

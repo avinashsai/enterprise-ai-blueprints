@@ -422,7 +422,7 @@ FORGET_PATH = "/api/forget-all"
 
 #: The header the page sends its token in. Custom, so a cross-site page cannot set it
 #: without a preflight, and the preflight is never answered.
-TOKEN_HEADER = "X-Wall-Token"
+TOKEN_HEADER = "X-Wall-Token"  # nosec B105 - a header name, not a credential
 
 
 def safe_link(url: str, log=print) -> str:
@@ -442,7 +442,7 @@ def safe_link(url: str, log=print) -> str:
     return url
 
 
-def page(poll_ms: int = DEFAULT_POLL_MS, kb_panel_url: str = "", log=print,
+def page(poll_ms: int = DEFAULT_POLL_MS, kb_panel_url: str = "", log=print,  # nosec B107 - an empty default: no token = a read-only page
          token: str = "", lab_url: str = "") -> str:
     """The wall's page. ``token`` is "" for a read-only wall: no button is drawn."""
     return (_PAGE_HTML.replace("__POLL_MS__", str(int(poll_ms)))

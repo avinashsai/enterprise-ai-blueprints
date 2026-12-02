@@ -174,7 +174,7 @@ class StationRuntime:
         except Exception as exc:                 # noqa: BLE001 - see the docstring
             self.complain("evidence", exc)
             collected = _no_evidence(observation, exc)
-        self.store.put_observation(observation)
+        self.store.put_observation(observation, replace=True)
         self.store.put_bundle(collected.bundle)
         # Full tool output stays here. It is the reason a payload can be small, and
         # shipping it would defeat that; the analyst asks for a ref when it needs one.

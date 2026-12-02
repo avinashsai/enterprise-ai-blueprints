@@ -64,10 +64,33 @@ class Store:
         self.root = os.path.abspath(root)
 
     # -- writing -----------------------------------------------------------
-    def put_observation(self, observation: Observation) -> str:
-        return self._write(observation.incident_id,
-                           f"observation-{observation.record_seq:04d}.json",
-                           dumps(observation, indent=1))
+    def put_observation(self, observation: Observation,
+                        replace: bool = False) -> Tuple[str, bool]:
+        """Written once: ``(path, already_stored)``.
+
+        An observation is what the station measured, and the report written from it
+        stands on exactly those measurements. A re-delivery of the same document lands
+        on itself and writes nothing. A *different* document under the same incident id
+        and sequence is refused (ValueError): replacing it would leave the stored
+        evidence and the report that was written from the first one disagreeing, and
+        the analysis is not run again for a sequence number it has seen.
+
+        ``replace=True`` is for the stores that hold the writer's own copy: the station's,
+        and a replay's. There the newest measurement is the one to keep, and a station
+        that refused its own record would never ship it.
+        """
+        name = f"observation-{observation.record_seq:04d}.json"
+        body = dumps(observation, indent=1)
+        directory = self._where(observation.incident_id)
+        path = os.path.join(directory, name) if directory is not None else None
+        if path is not None and os.path.exists(path) and not replace:
+            with open(path, encoding="utf-8") as fh:
+                if fh.read() == body:
+                    return path, True
+            raise ValueError(f"{observation.incident_id} seq {observation.record_seq} is "
+                             f"already stored with different content; the stored one "
+                             f"stands, and the report written from it")
+        return self._write(observation.incident_id, name, body), False
 
     def put_bundle(self, bundle: EvidenceBundle) -> str:
         """Named by content so a re-delivered bundle lands on itself.

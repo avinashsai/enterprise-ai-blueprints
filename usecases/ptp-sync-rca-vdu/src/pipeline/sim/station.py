@@ -153,7 +153,7 @@ class SimStation:
         self.out_dir = out_dir
         self.now = now
         self.say = say
-        self.rng = random.Random(seed)
+        self.rng = random.Random(seed)  # nosec B311 - the simulator's seeded, deterministic noise, not a secret
         self.lock = threading.RLock()
 
         self.iface = profile.interfaces[0]

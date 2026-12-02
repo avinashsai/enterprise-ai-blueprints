@@ -241,8 +241,10 @@ services:
     security_opt: [seccomp=unconfined]
     cap_add: [SYS_NICE]
     shm_size: "${NP_MODEL_SHM:-32g}"
+    # Loopback only, like every other port of this half: vLLM has no API key here, and
+    # the station (host network) calls it on 127.0.0.1.
     ports:
-      - "${NP_MODEL_PORT:-8002}:${NP_MODEL_PORT:-8002}"
+      - "127.0.0.1:${NP_MODEL_PORT:-8002}:${NP_MODEL_PORT:-8002}"
     environment:
       http_proxy: "${NP_MODEL_PROXY:-}"
       https_proxy: "${NP_MODEL_PROXY:-}"

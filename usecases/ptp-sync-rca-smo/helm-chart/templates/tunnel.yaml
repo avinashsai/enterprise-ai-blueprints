@@ -19,6 +19,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "ptprca.fullname" . }}-tunnel
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ptprca.labels" . | nindent 4 }}
     {{- include "ptprca.selector" (list . "tunnel") | nindent 4 }}
@@ -116,6 +117,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ include "ptprca.fullname" . }}-tunnel
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ptprca.labels" . | nindent 4 }}
 spec:

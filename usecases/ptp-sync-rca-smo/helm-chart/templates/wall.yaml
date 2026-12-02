@@ -5,6 +5,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "ptprca.fullname" . }}-wall
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "ptprca.labels" . | nindent 4 }}
     {{- include "ptprca.selector" (list . "wall") | nindent 4 }}

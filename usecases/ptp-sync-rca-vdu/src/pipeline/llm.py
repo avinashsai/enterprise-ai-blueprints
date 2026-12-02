@@ -66,6 +66,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import (Any, Dict, Iterable, Iterator, List, Optional, Protocol, Tuple)
 
+from .urls import require_http
+
 #: How a system prompt is delivered. ``AUTO`` starts separate and folds if refused.
 AUTO = "auto"
 SEPARATE = "separate"
@@ -385,7 +387,8 @@ class OpenAICompatChat:
     def _send(self, request: urllib.request.Request, size: int) -> Any:
         """One HTTP attempt, its failure sorted into refused, too large, or worth a retry."""
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            require_http(request.full_url)
+            with urllib.request.urlopen(request, timeout=self.timeout_s) as response: # nosec B310 - scheme checked by require_http
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             detail = exc.read()[:400].decode("utf-8", "replace")

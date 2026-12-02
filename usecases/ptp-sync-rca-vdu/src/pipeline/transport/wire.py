@@ -80,7 +80,11 @@ def decode(raw: Mapping[str, Any]) -> Tuple[str, Any]:
         raise WireError(f"{kind} message has no document")
     try:
         return kind, from_dict(cls, body)
-    except (TypeError, ValueError, KeyError) as exc:
+    # AttributeError: a nested value of the wrong type (``"scope": []`` where an object
+    # belongs) fails inside from_dict on ``.items()``. It is the sender's mistake as much
+    # as a missing key, so it is refused (422) too. Uncaught, it dropped the connection,
+    # and the shipper retried the same invalid record for ever.
+    except (TypeError, ValueError, KeyError, AttributeError) as exc:
         raise WireError(f"{kind} did not fit the contract: {exc}") from exc
 
 

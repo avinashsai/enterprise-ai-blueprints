@@ -38,7 +38,7 @@ app.kubernetes.io/instance: {{ $root.Release.Name }}
 
 {{/* The image every component runs */}}
 {{- define "ptprca.image" -}}
-{{ .Values.image.repository }}:{{ .Values.image.tag }}
+{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
 {{- end -}}
 
 {{/* The store volume's claim */}}

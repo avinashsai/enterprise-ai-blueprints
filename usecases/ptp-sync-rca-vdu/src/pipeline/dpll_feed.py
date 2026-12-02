@@ -90,12 +90,16 @@ class DpllFeed:
         self.labels[pin_id] = label
         for parent in parents:
             dev = str(parent.get("id", parent.get("parent-id", "")))
-            # Inputs only: what a DPLL follows is the question, and its outputs are in the
-            # pin table dpll_pin_config reads when a change asks for it.
-            if not dev or parent.get("direction", "input") != "input":
+            if not dev:
                 continue
             key = (pin_id, dev)
             known = self.parents.get(key)
+            # Inputs only: what a DPLL follows is the question, and its outputs are in the
+            # pin table dpll_pin_config reads when a change asks for it. But only on first
+            # sight: an input this feed tracks that turns into an output is a
+            # reconfiguration of what the DPLL can follow, and its line is written below.
+            if known is None and parent.get("direction", "input") != "input":
+                continue
             now = {k: str(parent[k]) for k in ("state", "prio", "direction") if k in parent}
             for name in ("state", "prio", "direction"):
                 if name not in now:
@@ -109,10 +113,28 @@ class DpllFeed:
                     arrow = f"{was} -> " if was is not None else ""
                     self._emit(f"pin {pin_id} {label} device {dev} {name} "
                                f"{arrow}{now[name]}")
+            if now.get("direction", "input") != "input":
+                # No longer an input: its line is written, and its later changes are an
+                # output's. If it turns back into an input, it is first seen again.
+                self.parents.pop(key, None)
+                continue
             self.parents[key] = {**(known or {}), **now}
 
     # -- the two sources ------------------------------------------------------
-    def snapshot(self, devices: List[dict], pins: List[dict]) -> None:
+    def snapshot(self, devices: Optional[List[dict]], pins: Optional[List[dict]],
+                 log: Callable[[str], None] = print) -> bool:
+        """One read of both tables, and the heartbeat when it saw what it should.
+
+        ``None`` for a table is a read that failed (the command did not run, or exited
+        non-zero, or printed no JSON). Then no heartbeat is written, and neither is one
+        when a DPLL the profile names is missing from the listing (an empty listing is
+        what the kernel answers without CAP_NET_ADMIN). A heartbeat says the clock tree is
+        watched; without it the detector's DPLL_FEED_SILENT abstention says it is not,
+        rather than the last states it saw standing in for current ones.
+        """
+        if devices is None or pins is None:
+            log("[dpll-feed] the snapshot failed: no heartbeat until a read works")
+            return False
         for dev in devices:
             self.device(str(dev.get("id")), {k: str(v) for k, v in dev.items()
                                              if not isinstance(v, (list, dict))})
@@ -122,7 +144,13 @@ class DpllFeed:
                      [{"id": str(p.get("parent-id")), **{k: str(v) for k, v in p.items()}}
                       for p in pin.get("parent-device") or ()])
         mine = [d for d in devices if self._mine(str(d.get("clock-id", "")))]
+        missing = sorted(self.clock_ids - {str(d.get("clock-id", "")) for d in mine})
+        if missing:
+            log(f"[dpll-feed] the profile's DPLL clock-id(s) {', '.join(missing)} are not "
+                f"in the listing: no heartbeat until they are")
+            return False
         self._emit(f"heartbeat {len(mine)} devices {len(pins)} pins")
+        return True
 
     def block(self, kind: str, what: str, obj_id: str, lines: Sequence[str]) -> None:
         """One ``dpll monitor`` block, already split into its lines."""
@@ -149,21 +177,30 @@ class DpllFeed:
             self.pin(obj_id, attrs, parents)
 
 
-def _json_list(text: str, key: str) -> List[dict]:
+def _json_list(text: Optional[str], key: str) -> Optional[List[dict]]:
+    """The listing under ``key``, or None when there is no readable one."""
+    if text is None:
+        return None
     try:
-        data = json.loads(text or "{}")
+        data = json.loads(text)
     except ValueError:
-        return []
-    listed = data.get(key) if isinstance(data, dict) else None
-    return [x for x in listed if isinstance(x, dict)] if isinstance(listed, list) else []
+        return None
+    if not isinstance(data, dict):
+        return None
+    listed = data.get(key, [])
+    if not isinstance(listed, list):
+        return None
+    return [x for x in listed if isinstance(x, dict)]
 
 
-def _read(argv: Sequence[str]) -> str:
+def _read(argv: Sequence[str]) -> Optional[str]:
+    """stdout of a command that worked, or None."""
     try:
-        return subprocess.run(list(argv), capture_output=True, text=True,
-                              timeout=20).stdout
+        done = subprocess.run(list(argv), capture_output=True, text=True,  # nosec B603 - fixed argv, no shell
+                              timeout=20)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
+        return None
+    return done.stdout if done.returncode == 0 else None
 
 
 def run(out_path: str, clock_ids: Sequence[str] = (), dpll: str = "dpll",
@@ -174,13 +211,13 @@ def run(out_path: str, clock_ids: Sequence[str] = (), dpll: str = "dpll",
 
         def snap() -> None:
             feed.snapshot(_json_list(_read([dpll, "-j", "device", "show"]), "device"),
-                          _json_list(_read([dpll, "-j", "pin", "show"]), "pin"))
+                          _json_list(_read([dpll, "-j", "pin", "show"]), "pin"), log=log)
 
         snap()
         next_snap = time.monotonic() + snapshot_s
         while True:
             try:
-                proc = subprocess.Popen(["stdbuf", "-oL", dpll, "monitor"],
+                proc = subprocess.Popen(["stdbuf", "-oL", dpll, "monitor"],  # nosec B607 - stdbuf from the image's PATH
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                         text=True, bufsize=1)
             except OSError as exc:

@@ -17,7 +17,9 @@
 
 image:
   repository: ptp-sync-rca-smo
-  tag: latest
+  # Empty = the chart's appVersion. deploy.sh always sets the tag it built: the
+  # pipeline's code hash.
+  tag: ""
   pullPolicy: IfNotPresent
 
 # --- the RCA model ------------------------------------------------------------
@@ -36,7 +38,7 @@ analyst:
   sweepSeconds: 60
   resources:
     requests: {cpu: 100m, memory: 256Mi}
-    limits: {memory: 2Gi}
+    limits: {cpu: "2", memory: 2Gi}
 
 # Enterprise RAG gateway config (a Secret holding cluster_config.json with a "rag"
 # section). Optional: without it 'erag:' fails soft and reports carry no corpus
@@ -72,7 +74,7 @@ tunnel:
     target: "litellm.litellm.svc.cluster.local:4000"
   resources:
     requests: {cpu: 10m, memory: 16Mi}
-    limits: {memory: 128Mi}
+    limits: {cpu: 500m, memory: 128Mi}
 
 # --- the store --------------------------------------------------------------------
 store:
@@ -93,7 +95,7 @@ wall:
   labUrl: ":8084"
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 1Gi}
+    limits: {cpu: "1", memory: 1Gi}
 
 # --- a SIMULATED station -------------------------------------------------------------
 # For a demo without PTP: the vDU half runs np-sim (ptp-sync-rca-vdu, NP_SIMULATE=true)
@@ -119,7 +121,7 @@ lab:
     perturbScript: ""     # the menu on the station; empty = /home/achacko/ptp_perturb.sh
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 1Gi}
+    limits: {cpu: "1", memory: 1Gi}
 
 # Cluster-internal traffic must bypass the corporate proxy
 noProxy: "localhost,127.0.0.1,.svc,.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"

@@ -32,6 +32,7 @@ from ..contracts import (EvidenceBundle, EvidenceItem, EvidenceStatus, IncidentS
 from ..evidence.host import Host
 from ..evidence.toolserver import LocalTools, ToolAccess, ToolSpec
 from ..transport.store import Store
+from ..urls import require_http
 
 PRODUCER = "loopback/1"
 
@@ -165,7 +166,8 @@ class HttpEvidenceSource:
         request = urllib.request.Request(f"{self.base_url}/evidence", data=body,
                                         headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            require_http(request.full_url)
+            with urllib.request.urlopen(request, timeout=self.timeout_s) as response: # nosec B310 - scheme checked by require_http
                 return from_dict(EvidenceBundle,
                                  json.loads(response.read().decode("utf-8")))
         except Exception as exc:                     # noqa: BLE001 - see the docstring
@@ -180,8 +182,8 @@ class HttpEvidenceSource:
     def detail(self, incident_id: str, ref: str) -> Optional[str]:
         query = urllib.parse.urlencode({"incident_id": incident_id, "ref": ref})
         try:
-            with urllib.request.urlopen(f"{self.base_url}/detail?{query}",
-                                        timeout=self.timeout_s) as response:
+            url = require_http(f"{self.base_url}/detail?{query}")
+            with urllib.request.urlopen(url, timeout=self.timeout_s) as response: # nosec B310 - scheme checked by require_http
                 return response.read().decode("utf-8", "replace")
         except Exception:                            # noqa: BLE001
             return None
