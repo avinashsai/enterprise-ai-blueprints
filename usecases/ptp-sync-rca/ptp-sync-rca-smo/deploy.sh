@@ -18,7 +18,8 @@
 # with NP_SIMULATE=true, the lab is deployed, and its trigger drives that
 # SIMULATED station through a second -L of the tunnel (127.0.0.1:8085 there).
 #
-# The base station half is the ptp-sync-rca-vdu use case (Docker, on the station).
+# The base station half is ptp-sync-rca-vdu, the other half of the ptp-sync-rca use case
+# (Docker, on the station: ./deploy-usecase.sh ptp-sync-rca --mode docker).
 #
 # Usage:
 #   ./deploy.sh [--mode kubernetes] [--namespace <ns>] [--release <name>]
@@ -360,7 +361,7 @@ deploy_smo() {
 
     # -- image ---------------------------------------------------------------------
     command -v python3 &>/dev/null || die "python3 is needed (it reads the pipeline's code hash)."
-    [[ -d "${PIPELINE_SRC}/pipeline" ]] || die "No pipeline package at ${PIPELINE_SRC}/pipeline — it ships with the ptp-sync-rca-vdu use case (PIPELINE_SRC names another)."
+    [[ -d "${PIPELINE_SRC}/pipeline" ]] || die "No pipeline package at ${PIPELINE_SRC}/pipeline — it ships with the vDU half, ../ptp-sync-rca-vdu (PIPELINE_SRC names another)."
     local hash
     hash="$(code_hash)-$(sha256sum "${SRC_DIR}/Dockerfile" | cut -c1-6)"
     SMO_IMAGE="${SMO_IMAGE:-${REGISTRY:+${REGISTRY%/}/}ptp-sync-rca-smo:${hash}}"

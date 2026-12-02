@@ -210,8 +210,8 @@ kubectl -n ptp-sync-rca-smo port-forward svc/ptp-sync-rca-smo-wall 8092:8092    
 **7. Cleaning up.**
 
 ```bash
-./usecases/ptp-sync-rca/ptp-sync-rca-smo/deploy.sh --down        # SMO box; the namespace, its Secrets and the store volume stay
-./usecases/ptp-sync-rca/ptp-sync-rca-vdu/deploy.sh --down        # vDU box; the evidence model and $NP_WORK stay
+./usecases/ptp-sync-rca/deploy.sh --mode kubernetes --down   # SMO box; the namespace, its Secrets and the store volume stay
+./usecases/ptp-sync-rca/deploy.sh --mode docker --down       # vDU box; the evidence model and $NP_WORK stay
 ```
 
 Then remove the key's line from the vDU box's `authorized_keys`.

@@ -14,7 +14,8 @@
 # With NP_SIMULATE=true, THE DEFAULT, for a box with no PTP: np-sim (a SIMULATED station)
 # stands in for the daemons and np-dpll, and np-tools answers from it.
 #
-# The SMO half is the ptp-sync-rca-smo use case (Kubernetes); its ssh tunnel
+# The SMO half is ptp-sync-rca-smo, the other half of the ptp-sync-rca use case
+# (Kubernetes: ./deploy-usecase.sh ptp-sync-rca --mode kubernetes); its ssh tunnel
 # carries this station's records to the receiver.
 #
 # Usage:
@@ -343,7 +344,7 @@ deploy_vdu() {
     vdu_status
     echo ""
     echo "=== vDU half deployed$([[ "$simulate" == true ]] && echo " — SIMULATED station") ==="
-    [[ "$simulate" == true ]] && echo "  Demo:    deploy ptp-sync-rca-smo with PTP_SIMULATION=true, open its lab, press 'start the simulated daemons', then m05"
+    [[ "$simulate" == true ]] && echo "  Demo:    deploy the SMO half (./deploy-usecase.sh ptp-sync-rca --mode kubernetes; simulation is its default), open its lab, press 'start the simulated daemons', then m05"
     echo "  Reports: on the SMO (ptp-sync-rca-smo), once its tunnel holds ${NP_TO#http://} here"
     echo "  Logs:    cd ${SCRIPT_DIR} && docker compose --env-file config/ptp-sync-rca-vdu.generated.env logs -f np-station"
     echo "  Status:  $0 --mode docker --status"

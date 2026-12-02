@@ -4,7 +4,7 @@
 # This chart deploys NO models. The receiver calls one OpenAI-compatible endpoint
 # (the platform's LiteLLM by default) with analyst.{baseUrl,apiKey,model}.
 # The vDU half (detector, evidence tools, evidence model) runs on the base station
-# with Docker: the ptp-sync-rca-vdu use case.
+# with Docker: ptp-sync-rca-vdu, the other half of the ptp-sync-rca use case.
 #
 #   receiver  accepts records on :8090, retrieves precedent, writes the reports
 #   wall      the incident wall over the same store (ClusterIP only: it has a

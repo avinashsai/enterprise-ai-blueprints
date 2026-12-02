@@ -99,7 +99,7 @@ export NP_PTP4L_LOG=/var/log/ptp/ptp4l.log NP_PHC2SYS_LOG=/var/log/ptp/phc2sys.l
 export NP_PROFILE_FILE=/etc/ptp-sync-rca/my-station.json
 ./deploy-usecase.sh ptp-sync-rca --mode docker
 
-./usecases/ptp-sync-rca/ptp-sync-rca-vdu/deploy.sh --status      # what runs, what answers
+./usecases/ptp-sync-rca/deploy.sh --mode docker --status   # what runs, what answers
 python3 usecases/ptp-sync-rca/ptp-sync-rca-vdu/examples/example_client.py
 ```
 
@@ -202,8 +202,8 @@ gathered with a model even while the link to the SMO is down — a station's rec
 spooled then, not lost, and their evidence is as good as when the link is up.
 
 **The platform's LiteLLM, optionally.** The station usually reaches nothing but the SMO's ssh
-tunnel, so the gateway comes through it: deploy `ptp-sync-rca-smo` with
-`PTP_TUNNEL_GATEWAY=true` (its tunnel then forwards `127.0.0.1:4000` here to the gateway),
+tunnel, so the gateway comes through it: deploy the SMO half
+(`./deploy-usecase.sh ptp-sync-rca --mode kubernetes`) with `PTP_TUNNEL_GATEWAY=true` (its tunnel then forwards `127.0.0.1:4000` here to the gateway),
 and here:
 
 ```bash
