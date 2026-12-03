@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ptprca.fullname" . }}-receiver
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ptprca.selector" (list . "receiver") | nindent 4 }}
+  ports:
+    - {name: ingest, port: 8090, targetPort: ingest, protocol: TCP}
+{{- if .Values.wall.enabled }}
+---
+# ClusterIP only. The wall has a delete-all button and nothing here authenticates,
+# so it is reached on loopback: kubectl port-forward svc/<release>-wall 8092:8092.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ptprca.fullname" . }}-wall
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ptprca.selector" (list . "wall") | nindent 4 }}
+  ports:
+    - {name: wall, port: 8092, targetPort: wall, protocol: TCP}
+{{- end }}

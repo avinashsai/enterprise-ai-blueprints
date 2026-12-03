@@ -39,6 +39,10 @@ Current use cases (directory = namespace; host in parentheses):
 - `coding-agent` (`coding-agent-langgraph.<base>`, release `coding-agent-langgraph`): LangGraph, Agent Sandbox code execution, API-only with a Bearer `DEVUI_AUTH_TOKEN`.
 - `customer-support-agent` (`customer-support-agent.<base>`): Streamlit UI at `/`, FastAPI at `/api`+`/v1`, SQLite demo data, RediSearch memory with the `bge-base-en` embedding model. It has **no user auth**.
 - `deep-research-agent` (`deep-research-agent.<base>`, optional `-dashboard` host): LangGraph web research; needs `TAVILY_API_KEY`; SQLite on a PVC; 3600s route timeout for SSE.
+- `ptp-sync-rca` (namespace `ptp-sync-rca-smo`, not the directory name; no host by default, optional HTTPRoute `ptp-sync-rca-smo.<base>` for `/ingest`): PTP anomaly RCA in two halves under one directory, and the mode picks the half. `--mode kubernetes` deploys `ptp-sync-rca-smo/`: receiver + RCA over LiteLLM, incident wall, ssh tunnel to the station, optional lab; its image is built from the vDU's `src/pipeline`. `--mode docker` deploys `ptp-sync-rca-vdu/`: detector, read-only MCP tools, evidence model, **on the station**. Simulation is the default for both halves (`NP_SIMULATE=true` / `PTP_SIMULATION=true`); a real station sets them to `false`.
+
+`usecases/ptp-sync-rca/deploy.sh` carries `# deploy-modes: docker kubernetes`, so the dispatcher runs it with
+`--mode` in every mode (Docker included); it hands over to the half for that mode.
 - `unified-decision-gate` (`unified-decision-gate.<base>`): a gate container (the pod's front door on 8090) in front of the banking agent + FastMCP sidecar. It reads System-1, the Model Manager catalog model `qwen3-0-6b-system1` (Qwen3-0.6B on vLLM 0.32.0 with `--logprobs-mode raw_logprobs`), over `POST /v1/systemone` on the inference AI gateway (`ai-gateway.envoy-gateway-system`), not through LiteLLM. Shadow mode is the default.
 
 `customer-support-agent` and `deep-research-agent` read `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`. Their

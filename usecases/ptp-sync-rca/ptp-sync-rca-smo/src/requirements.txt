@@ -1,0 +1,2 @@
+# The pipeline is standard library only (Python 3.9+): there is nothing to install.
+# This file exists so the use case has the layout every other one has.

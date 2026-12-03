@@ -1,0 +1,21 @@
+{{- if not .Values.store.existingClaim }}
+# Incidents, reports and tool details. Kept on uninstall: the incidents are the
+# record of what happened to the station (delete it with kubectl when unwanted).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "ptprca.claim" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ .Values.store.accessMode }}]
+  {{- with .Values.store.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.store.size }}
+{{- end }}

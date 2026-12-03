@@ -1,0 +1,126 @@
+{{- if .Values.lab.enabled }}
+{{- $sim := .Values.simulation.enabled }}
+{{- if and $sim (not (include "ptprca.simUrl" .)) }}
+{{- fail "simulation.enabled needs the tunnel, or simulation.url" }}
+{{- end }}
+{{- $inject := and .Values.lab.inject.enabled .Values.tunnel.enabled .Values.tunnel.sshSecret (not $sim) }}
+# The flow visualiser. Watch-only by default: its fault trigger drives the station's
+# own menu (ptp_perturb.sh) over ssh. With lab.inject.enabled it is given the tunnel's
+# key to do that — a page that can break a live base station, so it stays ClusterIP,
+# reached by port-forward only, and its POSTs need the page's own token.
+# With simulation.enabled the trigger drives the SIMULATED station instead (no ssh key):
+# start its daemons, inject, revert.
+# Reach it with kubectl port-forward svc/<release>-lab 8084.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ptprca.fullname" . }}-lab
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+    {{- include "ptprca.selector" (list . "lab") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "ptprca.selector" (list . "lab") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ptprca.labels" . | nindent 8 }}
+        {{- include "ptprca.selector" (list . "lab") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "ptprca.serviceAccountName" . }}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $inject }}
+      initContainers:
+        # The tunnel's key, copied into memory as ours and 0600 (ssh refuses a key its
+        # group can read), with an ssh config naming it for the station the menu is on.
+        - name: key
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/bin/sh, -c]
+          args:
+            - install -m 0600 /etc/np/ssh-secret/id /home/np/.ssh/id &&
+              install -m 0644 /etc/np/ssh-secret/known_hosts /home/np/.ssh/known_hosts &&
+              printf 'Host *\n  IdentityFile /home/np/.ssh/id\n  UserKnownHostsFile /home/np/.ssh/known_hosts\n  StrictHostKeyChecking yes\n  User %s\n  Port %s\n' '{{ .Values.tunnel.user }}' '{{ .Values.tunnel.port }}' > /home/np/.ssh/config &&
+              chmod 0600 /home/np/.ssh/config
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            {{- toYaml .Values.lab.resources | nindent 12 }}
+          volumeMounts:
+            - {name: ssh-secret, mountPath: /etc/np/ssh-secret, readOnly: true}
+            - {name: ssh, mountPath: /home/np/.ssh}
+      {{- end }}
+      containers:
+        - name: lab
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - lab
+            - "--station={{ include "ptprca.stationUrl" . }}"
+            - "--analyst=http://{{ include "ptprca.fullname" . }}-receiver:8090"
+            - "--store=/data/{{ .Values.store.dir }}"
+            - "--bind=0.0.0.0"
+            - "--port=8084"
+            {{- if $inject }}
+            - "--inject"
+            {{- end }}
+            {{- if $sim }}
+            - "--sim={{ include "ptprca.simUrl" . }}"
+            {{- end }}
+            {{- if and .Values.wall.enabled .Values.lab.wallUrl }}
+            - "--wall-url={{ .Values.lab.wallUrl }}"
+            {{- end }}
+          ports:
+            - {name: lab, containerPort: 8084}
+          readinessProbe:
+            httpGet: {path: /api/topology, port: lab}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.lab.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          {{- if $inject }}
+          env:
+            - {name: HOME, value: /home/np}
+            - {name: NP_GNRD, value: {{ .Values.tunnel.host | quote }}}
+            {{- with .Values.lab.inject.perturbScript }}
+            - {name: NP_PERTURB, value: {{ . | quote }}}
+            {{- end }}
+          {{- end }}
+          volumeMounts:
+            - {name: store, mountPath: /data, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $inject }}
+            - {name: ssh, mountPath: /home/np/.ssh, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: store
+          persistentVolumeClaim: {claimName: {{ include "ptprca.claim" . }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        {{- if $inject }}
+        - name: ssh-secret
+          secret: {secretName: {{ .Values.tunnel.sshSecret }}, defaultMode: 0440}
+        - name: ssh
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ptprca.fullname" . }}-lab
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ptprca.selector" (list . "lab") | nindent 4 }}
+  ports:
+    - {name: lab, port: 8084, targetPort: lab, protocol: TCP}
+{{- end }}

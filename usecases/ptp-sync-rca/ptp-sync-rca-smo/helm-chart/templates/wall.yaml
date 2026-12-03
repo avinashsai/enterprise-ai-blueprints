@@ -1,0 +1,62 @@
+{{- if .Values.wall.enabled }}
+# The incident wall over the receiver's store. Its own pod, so restarting the
+# receiver (or the model behind it) does not take the operator's view down.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ptprca.fullname" . }}-wall
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ptprca.labels" . | nindent 4 }}
+    {{- include "ptprca.selector" (list . "wall") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "ptprca.selector" (list . "wall") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ptprca.labels" . | nindent 8 }}
+        {{- include "ptprca.selector" (list . "wall") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "ptprca.serviceAccountName" . }}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: wall
+          image: {{ include "ptprca.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - wall
+            - "--store=/data/{{ .Values.store.dir }}"
+            - "--dashboard=8092"
+            - "--dashboard-bind=0.0.0.0"
+            {{- if and .Values.lab.enabled .Values.wall.labUrl }}
+            - "--lab-url={{ .Values.wall.labUrl }}"
+            {{- end }}
+          ports:
+            - {name: wall, containerPort: 8092}
+          readinessProbe:
+            httpGet: {path: /api/incidents, port: wall}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /api/incidents, port: wall}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml .Values.wall.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: store, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: store
+          persistentVolumeClaim: {claimName: {{ include "ptprca.claim" . }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+{{- end }}

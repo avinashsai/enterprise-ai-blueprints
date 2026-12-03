@@ -1,0 +1,365 @@
+{
+ "station": "ptp-gnrd",
+ "incident_id": "inc-af4b6a618397",
+ "signature": "sig-c263d8c22f4f",
+ "record_seq": 3,
+ "emitted_because": "changed",
+ "severity": "critical",
+ "state": "open",
+ "headline": "ptp-gnrd phc2sys: no servo output for 46.3 s (grace 3.0 s), still writing other lines 46 s later (+ptp4l: never_locked)",
+ "onset_mono_s": 402982.344,
+ "timebase": {
+  "boot_id": "fd929c33-ac9c-47e0-94b1-4425968c897f",
+  "captured_mono_s": 403028.65,
+  "clock": "monotonic-since-boot",
+  "wall_offset_s": 1791490738.281
+ },
+ "scope": {
+  "boot_id": "fd929c33-ac9c-47e0-94b1-4425968c897f",
+  "window_from_mono_s": 402908.65,
+  "window_to_mono_s": 403028.65,
+  "processes": [
+   "ptp4l",
+   "phc2sys"
+  ],
+  "interfaces": [
+   "enp19s0f0np0"
+  ],
+  "pci_addresses": [
+   "0000:13:00.0"
+  ],
+  "reported_config": {
+   "ptp4l.(null).domainNumber": "37",
+   "ptp4l.(null).clientOnly": "0",
+   "ptp4l.(null).uds_address": "'/var/run/ptp4l'",
+   "ptp4l.(null).step_threshold": "2.000000",
+   "ptp4l.(null).first_step_threshold": "0.000020",
+   "ptp4l.(null).summary_interval": "0",
+   "ptp4l./var/run/ptp4l.network_transport": "0",
+   "ptp4l./var/run/ptp4lro.network_transport": "0",
+   "ptp4l.enp19s0f0np0.network_transport": "3",
+   "ptp4l.enp19s0f0np0.logAnnounceInterval": "-3",
+   "ptp4l.enp19s0f0np0.logSyncInterval": "-4",
+   "ptp4l./var/run/ptp4l.logAnnounceInterval": "-3",
+   "ptp4l./var/run/ptp4l.logSyncInterval": "-4",
+   "ptp4l./var/run/ptp4lro.logAnnounceInterval": "-3",
+   "ptp4l./var/run/ptp4lro.logSyncInterval": "-4"
+  },
+  "expected_rates": {
+   "announce_per_s": 8.0,
+   "sync_per_s": 16.0
+  }
+ },
+ "schema_version": "np-1.0",
+ "supersedes": "inc-af4b6a618397#2",
+ "last_change_mono_s": 403028.65,
+ "findings": [
+  {
+   "rule": "samples_stopped",
+   "severity": "critical",
+   "process": "phc2sys",
+   "since_mono_s": 402982.344,
+   "still_true": true,
+   "after_onset_s": 0.0,
+   "fields": {
+    "silent_for_s": 46.3,
+    "grace_s": 3.0,
+    "samples_before": 52743,
+    "was_locked": true,
+    "servo_state_at_stop": 2,
+    "writing_without_output_s": 45.6,
+    "restarts_in_window": 0,
+    "siblings_producing": {},
+    "wrote_last": "ptp4l"
+   },
+   "evidence_refs": [
+    "e4"
+   ]
+  },
+  {
+   "rule": "never_locked",
+   "severity": "critical",
+   "process": "ptp4l",
+   "since_mono_s": 402994.878,
+   "still_true": true,
+   "after_onset_s": 12.5,
+   "fields": {
+    "age_s": 33.7,
+    "settle_s": 30.0,
+    "servo_states_seen": [],
+    "port_states": [
+     "MASTER"
+    ],
+    "samples_seen": 0,
+    "since": "it restarted",
+    "iface": "enp19s0f0np0"
+   },
+   "evidence_refs": [
+    "e5"
+   ]
+  },
+  {
+   "rule": "reference_lost",
+   "severity": "critical",
+   "process": "ptp4l",
+   "since_mono_s": 402995.475,
+   "still_true": true,
+   "after_onset_s": 13.1,
+   "fields": {
+    "announce_timeouts": 265,
+    "best_master_is_local": false,
+    "cycles_since_master_evidence": 30473.0,
+    "last_master_evidence_mono_s": 399219.48,
+    "announce_interval_s": 0.125,
+    "port_states": [
+     "MASTER"
+    ],
+    "iface": "enp19s0f0np0"
+   },
+   "evidence_refs": [
+    "e3",
+    "e5"
+   ]
+  },
+  {
+   "rule": "config_changed",
+   "severity": "major",
+   "process": "ptp4l",
+   "since_mono_s": 402994.878,
+   "still_true": true,
+   "after_onset_s": 12.5,
+   "fields": {
+    "option": "domainNumber",
+    "key": "(null).domainNumber",
+    "was": "24",
+    "now": "37",
+    "changed_s_ago": 33.7,
+    "options_changed": [
+     "domainNumber 24 -> 37"
+    ],
+    "locked_since_change": false,
+    "changes_in_window": 1
+   },
+   "evidence_refs": [
+    "e1",
+    "e5"
+   ]
+  },
+  {
+   "rule": "daemon_restarted",
+   "severity": "major",
+   "process": "ptp4l",
+   "since_mono_s": 402994.878,
+   "still_true": true,
+   "after_onset_s": 12.5,
+   "fields": {
+    "restarted_s_ago": 33.7,
+    "marker": "re-initialised its management socket",
+    "restarts_in_window": 1,
+    "locked_since_restart": false,
+    "samples_since_restart": 0,
+    "settle_s": 30.0,
+    "config_changes_since": 1,
+    "restarts_since_feed_start": 37
+   },
+   "evidence_refs": [
+    "e2"
+   ]
+  }
+ ],
+ "servos": [
+  {
+   "process": "ptp4l",
+   "role": "network_servo",
+   "samples": 0,
+   "cadence": {
+    "lines": 3509,
+    "seen": 74,
+    "due": 120,
+    "longest_silence_s": 12.62,
+    "silence_ended_mono_s": 402994.878,
+    "silence_spans_restart": true,
+    "notices": {
+     "announce_timeout": 265,
+     "grandmaster_role": 1,
+     "local_clock_best": 1
+    }
+   }
+  },
+  {
+   "process": "phc2sys",
+   "role": "system_clock",
+   "samples": 10,
+   "median_abs_offset_ns": 4.0,
+   "worst_abs_offset_ns": 5.0,
+   "servo": 2,
+   "cadence": {
+    "lines": 1202,
+    "seen": 1174,
+    "due": 1920,
+    "longest_silence_s": 18.55,
+    "silence_ended_mono_s": 403000.889,
+    "silence_spans_restart": false,
+    "notices": {
+     "waiting_for_source": 28
+    }
+   }
+  }
+ ],
+ "abstentions": [
+  {
+   "code": "never_locked",
+   "subject": "ptp4l",
+   "detail": "no post-lock statistics exist for this window, it restarted"
+  },
+  {
+   "code": "no_announce_data",
+   "subject": "ptp4l",
+   "detail": "no master line, no port in SLAVE and nothing locked in this window"
+  }
+ ],
+ "evidence": [
+  {
+   "ref": "e1",
+   "line": "ptp4l[402994.878]: config item (null).domainNumber is 37",
+   "mono_s": 402994.878,
+   "process": "ptp4l"
+  },
+  {
+   "ref": "e2",
+   "line": "ptp4l[402994.914]: port 0 (/var/run/ptp4l): INITIALIZING to LISTENING on INIT_COMPLETE",
+   "mono_s": 402994.914,
+   "process": "ptp4l"
+  },
+  {
+   "ref": "e3",
+   "line": "ptp4l[402995.475]: port 1 (enp19s0f0np0): master tx announce timeout",
+   "mono_s": 402995.475,
+   "process": "ptp4l"
+  },
+  {
+   "ref": "e4",
+   "line": "phc2sys[403027.919]: Waiting for ptp4l...",
+   "mono_s": 403027.919,
+   "process": "phc2sys"
+  },
+  {
+   "ref": "e5",
+   "line": "ptp4l[403028.511]: port 1 (enp19s0f0np0): master tx announce timeout",
+   "mono_s": 403028.511,
+   "process": "ptp4l"
+  }
+ ],
+ "wrote": [
+  {
+   "process": "ptp4l",
+   "kind": "other",
+   "shape": "port N (enpNsNfNnpN): master sync timeout",
+   "in_window": 531,
+   "per_s": 4.425,
+   "versus_baseline": "new",
+   "baseline_per_s": 0.0,
+   "baseline_span_s": 3689.2,
+   "example": "ptp4l[402995.411]: port 1 (enp19s0f0np0): master sync timeout",
+   "first_mono_s": 402995.411,
+   "last_mono_s": 403028.603,
+   "with_lines": [
+    "port N (enpNsNfNnpN): master tx announce timeout (n=266)"
+   ]
+  },
+  {
+   "process": "phc2sys",
+   "kind": "notice",
+   "shape": "Waiting for ptpNl...",
+   "in_window": 28,
+   "per_s": 0.2333,
+   "versus_baseline": "steady",
+   "baseline_per_s": 0.3446,
+   "baseline_span_s": 734.1,
+   "example": "phc2sys[403027.919]: Waiting for ptp4l...",
+   "last_mono_s": 403027.919
+  },
+  {
+   "process": "ptp4l",
+   "kind": "port_state",
+   "shape": "port N (enpNsNfNnpN): LISTENING to MASTER on ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES",
+   "in_window": 1,
+   "per_s": 0.0083,
+   "versus_baseline": "new",
+   "baseline_per_s": 0.0,
+   "baseline_span_s": 3689.2,
+   "example": "ptp4l[402995.349]: port 1 (enp19s0f0np0): LISTENING to MASTER on ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES",
+   "first_mono_s": 402995.349,
+   "last_mono_s": 402995.349
+  },
+  {
+   "process": "ptp4l",
+   "kind": "other",
+   "shape": "tN - tN = N",
+   "in_window": 0,
+   "per_s": 0.0,
+   "versus_baseline": "stopped",
+   "baseline_per_s": 0.1583,
+   "baseline_span_s": 3689.2,
+   "example": "ptp4l[402453.923]: t4 - t1 =  +60264097",
+   "last_mono_s": 402453.923
+  },
+  {
+   "process": "ptp4l",
+   "kind": "other",
+   "shape": "port N (enpNsNfNnpN): have SYNC N, expecting SYNC but got FOLLOW_UP N, dropping",
+   "in_window": 0,
+   "per_s": 0.0,
+   "versus_baseline": "stopped",
+   "baseline_per_s": 0.1128,
+   "baseline_span_s": 3689.2,
+   "example": "ptp4l[401381.661]: port 1 (enp19s0f0np0): have SYNC 46552, expecting SYNC but got FOLLOW_UP 46547, dropping",
+   "last_mono_s": 401381.661
+  },
+  {
+   "process": "ptp4l",
+   "kind": "other",
+   "shape": "port N (enpNsNfNnpN): have FOLLOW_UP N, expecting FOLLOW_UP but got SYNC N, dropping",
+   "in_window": 0,
+   "per_s": 0.0,
+   "versus_baseline": "stopped",
+   "baseline_per_s": 0.1128,
+   "baseline_span_s": 3689.2,
+   "example": "ptp4l[401381.716]: port 1 (enp19s0f0np0): have FOLLOW_UP 46552, expecting FOLLOW_UP but got SYNC 46553, dropping",
+   "last_mono_s": 401381.716
+  }
+ ],
+ "limits": {
+  "ptp4l.budget_ns": 100.0,
+  "ptp4l.grace_s": 3.0,
+  "ptp4l.sample_interval_s": 1.0,
+  "ptp4l.max_adj_ppb": 100000000.0,
+  "phc2sys.budget_ns": 1000.0,
+  "phc2sys.grace_s": 3.0,
+  "phc2sys.sample_interval_s": 0.0625,
+  "phc2sys.max_adj_ppb": 500000.0,
+  "announce_interval_s": 0.125,
+  "announce_receipt_timeout": 3
+ },
+ "counts": {
+  "lines": 176379,
+  "unparsed": 0,
+  "ungraded": 117815,
+  "samples": 52743,
+  "config_other": 2391,
+  "config_changes": 1,
+  "shapes_tracked": 42,
+  "findings": 5,
+  "findings_cleared": 0,
+  "abstentions": 2,
+  "processes_with_findings": 2,
+  "processes_reporting_no_findings": 0
+ },
+ "attestation": {
+  "schema_version": "np-1.0",
+  "schema_hash": "f12d2d70dcfa",
+  "guide_sha": "aea931d5b0f5",
+  "detector": "np-detect/1.0",
+  "profile_id": "ptp-gnrd/2026-10-12"
+ }
+}

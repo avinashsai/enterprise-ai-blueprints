@@ -1,0 +1,118 @@
+{
+  "profile_id": "ptp-gnrd/2026-10-12",
+  "station": "ptp-gnrd",
+
+  "_comment": [
+    "The real station, not a fixture. Every number here was read off the box on",
+    "2026-09-09 rather than chosen, because a profile is the one file in this pipeline",
+    "that cannot be derived from anything and is quoted in every report as a limit:",
+    "",
+    "  interfaces      the slave port of `ptp4l -i enp19s0f0np0 -2 -m -s --domain 24`,",
+    "                  the default of start_ptp_tmux.sh since 2026-10-02, behind the",
+    "                  remote grandmaster 507c6f.fffe.254c30 (re-read 2026-10-05; until",
+    "                  then this was enp27s0f0np0, behind GNRd's own boundary clock).",
+    "  pci_addresses   ONE. `ethtool -i` puts the port at 0000:13:00.0 and `ethtool -T`",
+    "                  says its PTP clock is index 1, which /sys names",
+    "                  ice-0000:13:00.0-clk: on this port the clock owner IS the port.",
+    "                  (On enp27s0f0np0 they differed, 0000:1b:00.0 vs 0000:13:00.0, and",
+    "                  a dmesg scope holding only one silently dropped half the lines.)",
+    "  expected_rates  sync: counted on the wire, `tcpdump -i enp19s0f0np0 'ether proto",
+    "                  0x88f7 and ether[14] & 0x0f = 0'`, 12 in 10 s = a 1 s interval",
+    "                  (logSyncInterval 0), not the 16/s of a G.8275.1 telecom profile.",
+    "                  announce: 0.5/s, i.e. every 2 s. The first value here was 1.0,",
+    "                  from one 10 s capture that caught 7 announces; the live run of",
+    "                  2026-09-09 corrected it with two sources that agree. `pmc` read",
+    "                  this port's own portDataSet as `announce every 2 s ... declares",
+    "                  the master lost after 3 missed announcements`, and three captures",
+    "                  during that incident measured 0.45, 0.49 and 0.57 announce/s.",
+    "                  This is the number the reference-loss rule counts announce CYCLES",
+    "                  with: at 1.0 it counted them twice as fast as they arrive, so the",
+    "                  rule reached its cycle limit after half the missed announcements",
+    "                  the station itself needs to declare the master lost. A telecom",
+    "                  default copied in here would make it fire eight times too early",
+    "                  again.",
+    "  announce_receipt_timeout  3, from the same `pmc` portDataSet read: the port",
+    "                  declares its master lost after 3 missed announcements.",
+    "  budget_ns       this project's own post-lock grading, unchanged: 100 ns for the",
+    "                  network servo, 1000 ns for the system clock.",
+    "  max_adj_ppb     ptp4l steers the PHC, whose /sys/class/ptp/ptp1/max_adjustment is",
+    "                  100000000. phc2sys steers CLOCK_REALTIME through clock_adjtime,",
+    "                  which the kernel caps at NTP's MAXFREQ, 500 ppm = 500000 ppb.",
+    "                  The observed frequency is around -5800 ppb, so both rails are far",
+    "                  away — which is what makes a servo sitting on one a finding.",
+    "  delay_noise_ns  NOT read off the box: the detector's default, kept here so a site",
+    "                  with a noisier path changes a number and not the code. The",
+    "                  2026-09-11 sweep's 4529 samples put this path at a median 8 ns,",
+    "                  and 20 of its 51 negative delays sat between -25 and -2 ns.",
+    "",
+    "  2026-10-12      the station was moved to a G.8275.x-style configuration on 2026-10-08",
+    "                  (ptp4l -f /home/achacko/ptp4l.slave.config). Re-read off the box:",
+    "                  pmc PORT_DATA_SET gives logSyncInterval -4 and logAnnounceInterval -3,",
+    "                  i.e. 16 Sync/s and 8 Announce/s (10 s of tcpdump counted ~13/s and",
+    "                  ~6.6/s, capture start-up included), announceReceiptTimeout still 3,",
+    "                  same grandmaster 507c6f.fffe.254c30, domain 24. ptp4l now logs one",
+    "                  rms summary line per second (summary_interval 0), so its sample",
+    "                  interval stays 1 s; phc2sys runs -R 16 -u 0 and prints every one of",
+    "                  its 16 updates a second, hence 0.0625 s."
+  ],
+
+  "interfaces": ["enp19s0f0np0"],
+  "pci_addresses": ["0000:13:00.0"],
+
+  "expected_rates": {
+    "announce_per_s": 8.0,
+    "sync_per_s": 16.0
+  },
+  "announce_receipt_timeout": 3,
+
+  "processes": {
+    "ptp4l": {
+      "role": "network_servo",
+      "sample_interval_s": 1.0,
+      "budget_ns": 100.0,
+      "settle_s": 30.0,
+      "max_adj_ppb": 100000000.0
+    },
+    "phc2sys": {
+      "role": "system_clock",
+      "sample_interval_s": 0.0625,
+      "budget_ns": 1000.0,
+      "settle_s": 30.0,
+      "max_adj_ppb": 500000.0
+    }
+  },
+
+  "detector": {
+    "window_s": 120.0,
+    "tick_s": 5.0,
+    "min_samples": 8,
+    "breach_of_last": [5, 10],
+    "delay_step_ns": 50000.0,
+    "delay_noise_ns": 50.0,
+    "unparsed_fraction": 0.3
+  },
+
+  "dpll": {
+    "_comment": [
+      "The zl3073x board DPLL (i2c/i2c-PRP0001:01, asic 3FC4, fw 7108): its eec device (2) and",
+      "its pps device (3) share this clock id (`dpll device show`, 2026-10-22). Named here because",
+      "nothing ties it to the slave port in software: enp19s0f0np0's PCIe serial reads as zeros.",
+      "On this station eec sits in HOLDOVER by design — start_ptp_ref.sh disconnects pins 6/7, pin",
+      "6 having looped ptp1's own SDP0 1 kHz back into it — and pps follows 1PPS_IN0. Which is why",
+      "the DPLL tools compare with this station's healthy baseline rather than read 'holdover'",
+      "as a fault."
+    ],
+    "clock_ids": ["9250238304666402546"],
+    "_comment_inputs": [
+      "1PPS_IN0 and 1PPS_IN1 are ptp1's own outputs: SDP2 (1 Hz) and SDP0 (1 kHz), ptp1 being",
+      "enp19s0f0np0's PHC, the slave this station watches (start_ptp_ref.sh, /sys/class/ptp/ptp1/pins).",
+      "So the pps DPLL is DOWNSTREAM of the servo: it loses 1PPS_IN0 for about a minute after every",
+      "PTP start (start_ptp_ref.sh disconnects pin 7 and re-arms SDP2 55 s later) and whenever a",
+      "damaged PTP stream shakes ptp1. On the 2026-10-23 sweep the report named that holdover as the",
+      "cause of case01, case08 and m12."
+    ],
+    "inputs_from_phc": {"1PPS_IN0": "ptp1 SDP2 (enp19s0f0np0's PHC, 1 Hz)",
+                        "1PPS_IN1": "ptp1 SDP0 (enp19s0f0np0's PHC, 1 kHz)"},
+    "normal": {"eec": ["holdover"], "pps": ["locked-ho-acq", "locked"]}
+  }
+}

@@ -356,6 +356,20 @@ immediately deployable — no edit to the master script is needed:
 ./deploy-usecase.sh <your-usecase> --mode docker
 ```
 
+A use case that runs in one mode only, or whose Docker mode needs more than
+`docker compose up` (preflight checks, a generated env file), declares the modes
+its `deploy.sh` handles in a header line:
+
+```bash
+# deploy-modes: docker            # or: kubernetes, or: docker kubernetes
+```
+
+The dispatcher then runs `deploy.sh --mode <mode>` for every mode (its deploy.sh
+refuses the ones it does not list), and skips the unlisted modes on `--all`.
+`ptp-sync-rca` does this (`# deploy-modes: docker kubernetes`): its `deploy.sh` hands
+`--mode kubernetes` to its SMO half and `--mode docker` to its vDU half, two
+subdirectories of one use case.
+
 ---
 
 ## Checklist

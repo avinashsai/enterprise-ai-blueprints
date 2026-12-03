@@ -1,0 +1,277 @@
+###############################################################################
+# PTP Sync RCA, vDU half (ptp-sync-rca-vdu) — the base station, as Docker containers.
+#
+# Run this ON THE STATION, where ptp4l and phc2sys run and write their logs:
+#
+#   np-init      one-shot, root: creates $NP_WORK for uid 10001, rotates the feed
+#   np-feed      tail -F of the daemons' logs (and np-dpll's) into one merged feed
+#   np-dpll      the station's DPLLs as a log: their lock and input changes
+#   np-tools     the read-only evidence tools, over MCP on 127.0.0.1:8083
+#   np-station   detect -> evidence agent -> ship to the receiver
+#
+# Profiles:
+#   local-model  vllm-evidence: the evidence model (vLLM on CPU, gemma-4-E4B-it on
+#                :8002) on this box — the default of deploy.sh. Without it the
+#                station asks NP_EVIDENCE_LLM wherever that points (e.g. the platform's
+#                LiteLLM through the SMO tunnel), or nothing when it is empty.
+#   simulate     np-sim: a SIMULATED station for a box with no PTP (NP_SIMULATE=true
+#                in deploy.sh). It writes the daemons' logs np-feed tails and answers
+#                np-tools' commands (NP_SIM_URL); np-dpll is not started. The SMO's
+#                lab starts its daemons and injects its faults, through the tunnel's
+#                -L to 127.0.0.1:8085.
+#
+# Every container shares the HOST network and listens on loopback only: the
+# station ships to 127.0.0.1:8090, which is the SMO tunnel's ssh -R on this box,
+# and serves its evidence loopback on 127.0.0.1:8081 for the tunnel's -L.
+#
+# The SMO half (ptp-sync-rca-smo, Kubernetes) opens the ssh tunnel to this box.
+#
+# Settings come from an env file (see config/ptp-sync-rca-vdu.env); deploy.sh writes
+# config/ptp-sync-rca-vdu.generated.env and runs:
+#   docker compose --env-file config/ptp-sync-rca-vdu.generated.env up -d --build
+# The tool server is the one privileged container, and only with what its tools
+# need: the host pid namespace, /run (pmc -> /var/run/ptp4l, systemctl -> dbus),
+# CAP_SYSLOG for dmesg, NET_ADMIN/NET_RAW for tcpdump and dpll, SYS_PTRACE to read
+# every process. Nothing on the station is changed by any tool. np-dpll is root with
+# NET_ADMIN only, for `dpll device/pin show`; it subscribes and lists, never sets.
+###############################################################################
+name: ptp-sync-rca-vdu
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "${NP_LOG_MAX:-50m}"
+    max-file: "5"
+
+# No proxy of any kind inside the pipeline containers: every address they call is
+# on this box or at the far end of the tunnel, and a proxy is never the route to
+# loopback.
+x-no-proxy: &no-proxy
+  no_proxy: "${NP_NO_PROXY:-localhost,127.0.0.1,::1}"
+  NO_PROXY: "${NP_NO_PROXY:-localhost,127.0.0.1,::1}"
+  http_proxy: ""
+  https_proxy: ""
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+
+x-vdu-image: &vdu-image
+  image: "${NP_IMAGE:-ptp-sync-rca-vdu:latest}"
+  build:
+    context: ./src
+    dockerfile: Dockerfile
+    args:
+      http_proxy: "${http_proxy:-}"
+      https_proxy: "${https_proxy:-}"
+      no_proxy: "${no_proxy:-}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+      NO_PROXY: "${NO_PROXY:-}"
+
+services:
+  np-init:
+    <<: *vdu-image
+    user: "0:0"
+    network_mode: none
+    restart: "no"
+    entrypoint: ["/app/run.sh"]
+    command: ["init"]
+    healthcheck: {disable: true}
+    environment:
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+    volumes:
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}:${NP_WORK:-/var/lib/ptp-sync-rca}"
+    logging: *logging
+
+  np-feed:
+    <<: *vdu-image
+    user: "10001:10001"
+    network_mode: none
+    restart: unless-stopped
+    entrypoint: ["/app/run.sh"]
+    command: ["feed"]
+    healthcheck: {disable: true}
+    depends_on:
+      np-init: {condition: service_completed_successfully}
+    environment:
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+      NP_PTP4L_LOG: "${NP_PTP4L_LOG:-/var/log/ptp/ptp4l.log}"
+      NP_PHC2SYS_LOG: "${NP_PHC2SYS_LOG:-/var/log/ptp/phc2sys.log}"
+      # Empty = np-dpll's $NP_WORK/dpll.log; a simulated station writes its own,
+      # and its start/stop lines (NP_SIM_CONTROL_LOG, empty on a real station).
+      NP_DPLL_LOG: "${NP_DPLL_LOG:-}"
+      NP_SIM_CONTROL_LOG: "${NP_SIM_CONTROL_LOG:-}"
+    volumes:
+      - "${NP_LOG_DIR:-/var/log/ptp}:${NP_LOG_DIR:-/var/log/ptp}:ro"
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}:${NP_WORK:-/var/lib/ptp-sync-rca}"
+    logging: *logging
+
+  # The daemons' logs say nothing about the clock tree under them: a DPLL that loses
+  # its input under a servo still in budget changes no line they write (m13). This
+  # writes one line per DPLL lock or input change, on the daemons' clock, for np-feed.
+  np-dpll:
+    <<: *vdu-image
+    user: "0:0"
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    restart: unless-stopped
+    entrypoint: ["/app/run.sh"]
+    command: ["dpll"]
+    healthcheck: {disable: true}
+    depends_on:
+      np-init: {condition: service_completed_successfully}
+    environment:
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+    volumes:
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}:${NP_WORK:-/var/lib/ptp-sync-rca}"
+      - "${NP_PROFILE_FILE:-./src/pipeline/du_profiles/ptp-gnrd.json}:/etc/ptp-sync-rca/profile.json:ro"
+    logging: *logging
+
+  np-tools:
+    <<: *vdu-image
+    user: "0:0"
+    network_mode: host
+    pid: host
+    cap_add: [NET_ADMIN, NET_RAW, SYSLOG, SYS_PTRACE]
+    restart: unless-stopped
+    entrypoint: ["/app/run.sh"]
+    command: ["tools"]
+    depends_on:
+      np-init: {condition: service_completed_successfully}
+    environment:
+      <<: *no-proxy
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+      NP_TOOLS_PORT: "${NP_TOOLS_PORT:-8083}"
+      NP_VERBOSE: "${NP_VERBOSE:--v}"
+      NP_HEALTH_URL: "http://127.0.0.1:${NP_TOOLS_PORT:-8083}/health"
+      # Set only on a simulated station: answer every command from np-sim instead.
+      NP_SIM_URL: "${NP_SIM_URL:-}"
+    volumes:
+      - /run:/run
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}/tools-state:${NP_WORK:-/var/lib/ptp-sync-rca}/tools-state"
+      - "${NP_PROFILE_FILE:-./src/pipeline/du_profiles/ptp-gnrd.json}:/etc/ptp-sync-rca/profile.json:ro"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os,urllib.request; urllib.request.urlopen(os.environ['NP_HEALTH_URL'], timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    logging: *logging
+
+  np-station:
+    <<: *vdu-image
+    user: "10001:10001"
+    network_mode: host
+    restart: unless-stopped
+    entrypoint: ["/app/run.sh"]
+    command: ["station"]
+    depends_on:
+      np-init: {condition: service_completed_successfully}
+      # The station asks the tool server for its tool list (and the profile's
+      # scope ceiling) when it starts.
+      np-tools: {condition: service_healthy}
+    environment:
+      <<: *no-proxy
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+      NP_PTP4L_LOG: "${NP_PTP4L_LOG:-/var/log/ptp/ptp4l.log}"
+      NP_PHC2SYS_LOG: "${NP_PHC2SYS_LOG:-/var/log/ptp/phc2sys.log}"
+      NP_TO: "${NP_TO:-http://127.0.0.1:8090}"
+      NP_SERVE_PORT: "${NP_SERVE_PORT:-8081}"
+      NP_SERVE_BIND: "${NP_SERVE_BIND:-127.0.0.1}"
+      NP_TOOLS_PORT: "${NP_TOOLS_PORT:-8083}"
+      NP_SEND_TIMEOUT: "${NP_SEND_TIMEOUT:-10}"
+      NP_LIMIT: "${NP_LIMIT:-8}"
+      NP_VERBOSE: "${NP_VERBOSE:--v}"
+      NP_FLOW: "${NP_FLOW:-false}"
+      # true only on a simulated station: grade nothing while its daemons are stopped.
+      NP_SIMULATE: "${NP_SIMULATE:-false}"
+      NP_EVIDENCE_LLM: "${NP_EVIDENCE_LLM-google/gemma-4-E4B-it@http://127.0.0.1:8002}"
+      NP_LLM_KEY: "${NP_EVIDENCE_LLM_KEY:-}"
+      NP_HEALTH_URL: "http://127.0.0.1:${NP_SERVE_PORT:-8081}/health"
+    volumes:
+      - "${NP_LOG_DIR:-/var/log/ptp}:${NP_LOG_DIR:-/var/log/ptp}:ro"
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}:${NP_WORK:-/var/lib/ptp-sync-rca}"
+      - "${NP_PROFILE_FILE:-./src/pipeline/du_profiles/ptp-gnrd.json}:/etc/ptp-sync-rca/profile.json:ro"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os,urllib.request; urllib.request.urlopen(os.environ['NP_HEALTH_URL'], timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging: *logging
+
+  # ------------------------------------------------------------------ simulate
+  # A simulated station, for a box with no PTP: nothing on this machine is read or
+  # changed. Its daemons start when the SMO's lab says so (or NP_SIM_AUTOSTART=true).
+  np-sim:
+    <<: *vdu-image
+    profiles: [simulate]
+    user: "10001:10001"
+    network_mode: host
+    restart: unless-stopped
+    entrypoint: ["/app/run.sh"]
+    command: ["sim"]
+    depends_on:
+      np-init: {condition: service_completed_successfully}
+    environment:
+      <<: *no-proxy
+      NP_WORK: "${NP_WORK:-/var/lib/ptp-sync-rca}"
+      NP_SIM_PORT: "${NP_SIM_PORT:-8085}"
+      NP_SIM_BIND: "${NP_SIM_BIND:-127.0.0.1}"
+      NP_SIM_AUTOSTART: "${NP_SIM_AUTOSTART:-false}"
+      NP_HEALTH_URL: "http://127.0.0.1:${NP_SIM_PORT:-8085}/health"
+    volumes:
+      - "${NP_WORK:-/var/lib/ptp-sync-rca}:${NP_WORK:-/var/lib/ptp-sync-rca}"
+      - "${NP_PROFILE_FILE:-./src/pipeline/du_profiles/sim-station.json}:/etc/ptp-sync-rca/profile.json:ro"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os,urllib.request; urllib.request.urlopen(os.environ['NP_HEALTH_URL'], timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+    logging: *logging
+
+  # -------------------------------------------------------------- local-model
+  # The evidence model, as the station has always run it: vLLM's own CPU image,
+  # bfloat16, gemma4 tool-call parser. The weights come from the Hugging Face cache
+  # on this box (downloaded through NP_MODEL_PROXY when they are not there).
+  vllm-evidence:
+    profiles: [local-model]
+    image: "${NP_VLLM_IMAGE:-vllm/vllm-openai-cpu:v0.31.0-x86_64}"
+    restart: unless-stopped
+    security_opt: [seccomp=unconfined]
+    cap_add: [SYS_NICE]
+    shm_size: "${NP_MODEL_SHM:-32g}"
+    # Loopback only, like every other port of this half: vLLM has no API key here, and
+    # the station (host network) calls it on 127.0.0.1.
+    ports:
+      - "127.0.0.1:${NP_MODEL_PORT:-8002}:${NP_MODEL_PORT:-8002}"
+    environment:
+      http_proxy: "${NP_MODEL_PROXY:-}"
+      https_proxy: "${NP_MODEL_PROXY:-}"
+      HTTP_PROXY: "${NP_MODEL_PROXY:-}"
+      HTTPS_PROXY: "${NP_MODEL_PROXY:-}"
+      no_proxy: "localhost,127.0.0.1,::1"
+      NO_PROXY: "localhost,127.0.0.1,::1"
+      VLLM_CPU_KVCACHE_SPACE: "${NP_MODEL_KV_GB:-20}"
+      VLLM_CPU_OMP_THREADS_BIND: "${NP_MODEL_CPUS:-0-15}"
+      VLLM_CPU_NUM_OF_RESERVED_CPU: "1"
+      HF_TOKEN: "${HF_TOKEN:-}"
+    volumes:
+      - "${NP_HF_CACHE:-/root/.cache/huggingface}:/root/.cache/huggingface"
+    command:
+      - --model=${NP_MODEL_ID:-google/gemma-4-E4B-it}
+      - --skip-mm-profiling
+      - --dtype=bfloat16
+      - --max-model-len=${NP_MODEL_MAX_LEN:-32768}
+      - --max-num-seqs=${NP_MODEL_MAX_SEQS:-64}
+      - --tensor-parallel-size=1
+      - --port=${NP_MODEL_PORT:-8002}
+      - --enable-auto-tool-choice
+      - --tool-call-parser=gemma4
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${NP_MODEL_PORT:-8002}/v1/models', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 600s
+      retries: 3
+    logging: *logging

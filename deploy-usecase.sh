@@ -10,6 +10,12 @@
 # Any directory under usecases/ with a deploy.sh is deployable — no per-use-case
 # code lives here, so adding a use case needs no edit to this script.
 #
+# A deploy.sh that owns its modes says so in a header line, e.g.
+#   # deploy-modes: docker
+# It is then run with --mode <mode> for those modes (Docker included, instead of
+# the plain `docker compose up`), and the other modes are refused by it — or
+# skipped, on --all.
+#
 # Usage:
 #   ./deploy-usecase.sh <usecase-name> [--mode docker|kubernetes]
 #   ./deploy-usecase.sh --all [--mode docker|kubernetes]
@@ -168,6 +174,17 @@ auto_discover_services() {
         warn "Discovered Redis without credentials: $REDIS_URL — set REDIS_URL if it needs a password."; }
     fi
   fi
+  # Best-effort: a service that is not there must not end the run (set -e).
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# The modes a use case's deploy.sh runs itself ("# deploy-modes: docker"), or
+# nothing for the default split (kubernetes -> deploy.sh, docker -> compose).
+# ---------------------------------------------------------------------------
+usecase_modes() {
+  [[ -f "$1/deploy.sh" ]] || return 0
+  sed -n 's/^# deploy-modes:[[:space:]]*//p' "$1/deploy.sh" | head -1 | tr -s '[:space:]' ' ' | sed 's/ $//'
 }
 
 # ---------------------------------------------------------------------------
@@ -181,12 +198,26 @@ deploy_single() {
   local usecase_dir="${USECASES_DIR}/${usecase}"
   [[ -d "${usecase_dir}" ]] || die "Use case '${usecase}' not found in ${USECASES_DIR}."
 
-  export CLUSTER_URL OPENAI_API_KEY OPENAI_BASE_URL MODEL_NAME REDIS_URL \
+  export DEPLOY_ALL CLUSTER_URL OPENAI_API_KEY OPENAI_BASE_URL MODEL_NAME REDIS_URL \
          NAMESPACE INGRESS_HOST PATCH_LITELLM_AUTHZ \
          SANDBOX_NAMESPACE SANDBOX_TEMPLATE SANDBOX_WARMPOOL SANDBOX_ROUTER_URL SANDBOX_ROUTER_TOKEN \
          LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_HOST LANGFUSE_ENABLE_SENSITIVE_DATA \
          DEVUI_AUTH_TOKEN EMBEDDING_MODEL MEMORY_ENABLED \
          TAVILY_API_KEY SERPER_API_KEY API_KEYS EVAL_DASHBOARD_ENABLED 2>/dev/null || true
+
+  # A use case whose deploy.sh declares its modes runs every mode through it.
+  local own_modes mode="${MODE/#k8s/kubernetes}"
+  own_modes="$(usecase_modes "${usecase_dir}")"
+  if [[ -n "${own_modes}" ]]; then
+    if [[ " ${own_modes} " != *" ${mode} "* && "$DEPLOY_ALL" == true ]]; then
+      warn "Skipping ${usecase} in ${mode} mode: it runs with --mode ${own_modes// /|} only."
+      return 0
+    fi
+    # Outside its modes, its deploy.sh refuses with its own explanation.
+    info "Delegating to ${usecase}/deploy.sh --mode ${mode}..."
+    "${usecase_dir}/deploy.sh" --mode "${mode}"
+    return
+  fi
 
   case "$MODE" in
     docker)

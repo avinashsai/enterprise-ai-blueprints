@@ -1,0 +1,60 @@
+{
+  "profile_id": "simulated/sim-du-1/2026-10-28",
+  "station": "sim-du-1",
+
+  "_comment": [
+    "A SIMULATED station, for the demo mode of ptp-sync-rca-vdu (NP_SIMULATE=true). Nothing",
+    "here was read off a box: it describes the station pipeline.sim models, and every record",
+    "written under it says so — its profile_id starts with 'simulated/', which the incident",
+    "wall and the report print as SIMULATED.",
+    "",
+    "  interfaces      the slave port of the simulated ptp4l (-2, slaveOnly, L2, E2E), behind",
+    "                  the simulated grandmaster 001b21.fffe.aa0001 in domain 24.",
+    "  pci_addresses   that port's E810 function, as the simulated ethtool -i reports it.",
+    "  expected_rates  logSyncInterval 0 and logAnnounceInterval 0: one Sync and one",
+    "                  Announce a second, so ptp4l prints one master offset a second.",
+    "  dpll            the NIC's own EEC and PPS DPLLs, both following GNSS-1PPS and normally",
+    "                  locked-ho-acq; named by clock id because that is how the tools find them."
+  ],
+
+  "interfaces": ["ens1f0"],
+  "pci_addresses": ["0000:51:00.0"],
+
+  "expected_rates": {
+    "announce_per_s": 1.0,
+    "sync_per_s": 1.0
+  },
+  "announce_receipt_timeout": 3,
+
+  "processes": {
+    "ptp4l": {
+      "role": "network_servo",
+      "sample_interval_s": 1.0,
+      "budget_ns": 100.0,
+      "settle_s": 30.0,
+      "max_adj_ppb": 100000000.0
+    },
+    "phc2sys": {
+      "role": "system_clock",
+      "sample_interval_s": 1.0,
+      "budget_ns": 1000.0,
+      "settle_s": 30.0,
+      "max_adj_ppb": 500000.0
+    }
+  },
+
+  "detector": {
+    "window_s": 120.0,
+    "tick_s": 5.0,
+    "min_samples": 8,
+    "breach_of_last": [5, 10],
+    "delay_step_ns": 50000.0,
+    "delay_noise_ns": 50.0,
+    "unparsed_fraction": 0.3
+  },
+
+  "dpll": {
+    "clock_ids": ["4394949186820906560"],
+    "normal": {"eec": ["locked-ho-acq", "locked"], "pps": ["locked-ho-acq", "locked"]}
+  }
+}
