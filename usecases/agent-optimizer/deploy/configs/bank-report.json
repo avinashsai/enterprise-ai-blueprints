@@ -1,0 +1,47 @@
+{
+ "blueprint": "banking-assistant",
+ "default_arm": "default",
+ "seeds": [
+  {
+   "seed": 0,
+   "arm": "pick_0",
+   "source": "search seed 0, selected on val (banking/artifacts/PROVENANCE.json)"
+  },
+  {
+   "seed": 1,
+   "arm": "pick_1",
+   "source": "search seed 1, selected on val (banking/artifacts/PROVENANCE.json)"
+  },
+  {
+   "seed": 2,
+   "arm": "pick_2",
+   "source": "search seed 2, selected on val (banking/artifacts/PROVENANCE.json)"
+  }
+ ],
+ "deployed": {
+  "arm": "pick_2",
+  "rule": "across the 3 seeds' picks: highest val score; tie -> fewer agent tool calls per val task; then the shorter harness (fixed before the test run)"
+ },
+ "arms": {
+  "default": {
+   "artifact_sha256": "default",
+   "source": "the blueprint's shipped prompt and tool descriptions",
+   "selection": "baseline"
+  },
+  "pick_0": {
+   "artifact_sha256": "b915ca39eb1b614147b4946b934fdaee51a8791696f59ae2641c7b834d040f8d",
+   "source": "banking/artifacts/pick_0.json (search seed 0)",
+   "selection": "val 0.7143 vs default 0.5714"
+  },
+  "pick_1": {
+   "artifact_sha256": "a4268a14fd432223e501b84dc8632d3771820017f7d9d17bdd65949bf42a0975",
+   "source": "banking/artifacts/pick_1.json (search seed 1)",
+   "selection": "val 0.8571 vs default 0.6429"
+  },
+  "pick_2": {
+   "artifact_sha256": "03eed8c0222ac37f13d2b7c28028c3d390298b6937a24755550fc5a8583c1420",
+   "source": "banking/artifacts/pick_2.json (search seed 2)",
+   "selection": "val 0.9286 vs default 0.6429"
+  }
+ }
+}

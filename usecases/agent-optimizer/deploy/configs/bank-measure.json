@@ -1,0 +1,52 @@
+{
+ "run_kind": "confirmatory",
+ "blueprint": "banking-assistant",
+ "src": "/opt/blueprints/banking-assistant/src",
+ "python": "/opt/venv-bank/bin/python",
+ "releases": [
+  "bank-s01",
+  "bank-s02",
+  "bank-s03",
+  "bank-s04",
+  "bank-s05",
+  "bank-s06",
+  "bank-s07",
+  "bank-s08",
+  "bank-s09",
+  "bank-s10",
+  "bank-s11",
+  "bank-s12",
+  "bank-s13",
+  "bank-s14",
+  "bank-s15",
+  "bank-s16"
+ ],
+ "arms": [
+  {
+   "name": "default",
+   "artifact": null
+  },
+  {
+   "name": "pick_0",
+   "artifact": "../agent_optimizer/banking/artifacts/pick_0.json"
+  },
+  {
+   "name": "pick_1",
+   "artifact": "../agent_optimizer/banking/artifacts/pick_1.json"
+  },
+  {
+   "name": "pick_2",
+   "artifact": "../agent_optimizer/banking/artifacts/pick_2.json"
+  }
+ ],
+ "levels": [
+  4,
+  16
+ ],
+ "k": 20,
+ "k_per_block": 5,
+ "warmup_per_slot": 0,
+ "deadline_s": 900,
+ "split": "test",
+ "results": "/results"
+}

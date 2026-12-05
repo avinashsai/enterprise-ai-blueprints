@@ -1,0 +1,62 @@
+# Copyright (C) 2025-2026 Intel Corporation
+# SPDX-License-Identifier: Apache-2.0
+#
+# One driver run in the evaluation namespace (deploy / measure; the search does not run in the cluster).
+# Replace RUN_ID, CONFIG and TAG; one Job per run id, never retried.
+#   measure:  args ["measure", "configs/<bp>-measure.json", "--run-id", "<id>"]
+#   deploy:   args ["deploy",  "configs/<bp>-measure.json", "--arm", "<arm>", "--releases", "<r1,r2>"]
+#   report:   args ["report",  "/results/<id>", "configs/<bp>-report.json"]
+#   kubectl -n <eval-ns> apply -f driver-rbac.yaml -f results-pvc.yaml
+#   kubectl -n <eval-ns> create secret generic agent-optimizer-devui --from-literal=DEVUI_AUTH_TOKEN=<token>
+#       (banking only: the token the banking slots were installed with, agent.devuiAuthToken)
+#   kubectl -n <eval-ns> apply -f driver-job.yaml
+# Keep the label agent-optimizer/role=driver: it must match the slots' evaluation.driverPodLabels.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-optimizer-RUN_ID
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        agent-optimizer/role: driver
+    spec:
+      serviceAccountName: agent-optimizer-driver
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: driver
+          image: agent-optimizer-driver:TAG
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          args: ["measure", "configs/CONFIG.json", "--run-id", "RUN_ID"]
+          env:
+            - name: DEVUI_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: agent-optimizer-devui
+                  key: DEVUI_AUTH_TOKEN
+                  optional: true
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: agent-optimizer-results

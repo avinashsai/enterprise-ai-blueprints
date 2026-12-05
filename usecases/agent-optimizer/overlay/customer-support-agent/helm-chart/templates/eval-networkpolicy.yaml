@@ -1,0 +1,29 @@
+{{- if .Values.evaluation.enabled }}
+# Evaluation slots (usecases/agent-optimizer): only the evaluation driver reaches the
+# API and the control listener (the Streamlit UI port is not admitted).
+# Port 15008 is Istio ambient's HBONE tunnel.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "customer-support-agent.fullname" . }}-eval
+  labels:
+    {{- include "customer-support-agent.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "customer-support-agent.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- toYaml .Values.evaluation.driverPodLabels | nindent 14 }}
+      ports:
+        - port: api
+          protocol: TCP
+        - port: eval-control
+          protocol: TCP
+        - port: 15008
+          protocol: TCP
+{{- end }}

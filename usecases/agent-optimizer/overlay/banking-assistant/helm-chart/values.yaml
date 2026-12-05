@@ -1,0 +1,157 @@
+# Default values for banking-assistant.
+# Override these in a values file or with --set on the command line.
+
+# ---------------------------------------------------------------------------
+# ServiceAccount
+# Dedicated ServiceAccount for the banking-assistant pod. No RBAC is needed —
+# unlike coding-agent there is no Kubernetes sandbox to manage.
+# ---------------------------------------------------------------------------
+serviceAccount:
+  create: true
+
+# ---------------------------------------------------------------------------
+# Banking Assistant agent (container 1)
+# ---------------------------------------------------------------------------
+agent:
+  replicaCount: 1
+
+  image:
+    repository: banking-assistant   # Replace with your registry/image, e.g. ghcr.io/myorg/banking-assistant
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  # LLM configuration – openaiApiKey is required
+  openaiApiKey: ""            # REQUIRED – set via --set or a separate secret values file
+  devuiAuthToken: ""          # REQUIRED – auth token for DevUI when bound to non-loopback host
+  openaiBaseUrl: "http://litellm.litellm.svc.cluster.local:4000/v1"   # Intel Inference Toolkit LiteLLM
+  # Langfuse observability (optional)
+  langfusePublicKey: ""
+  langfuseSecretKey: ""
+  langfuseHost: ""              # -> LANGFUSE_HOST, e.g. http://langfuse-web.langfuse.svc.cluster.local:3000
+  langfuseEnableSensitiveData: "true"
+  # modelName must be a model ID registered in LiteLLM and must support tool/function
+  # calling for the MCP tools to be invoked, e.g. qwen2-5-coder-14b.
+  modelName: ""   # REQUIRED – set at deploy time
+
+  # URL of the banking MCP server. In the sidecar topology this is loopback.
+  mcpServerUrl: "http://localhost:8000/mcp"
+
+  # Enable text-only Redis conversational memory
+  enableMemory: "true"
+
+  # Proxy bypass list – cluster-internal traffic must not go through the corporate proxy
+  noProxy: "localhost,127.0.0.1,intel.com,.svc,.svc.cluster.local,.default.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+  service:
+    type: ClusterIP
+    port: 8090
+    # nodePort: 30090   # Uncomment when type is NodePort
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+  # Node affinity. Multi-node clusters installed by Toolkit Manager label nodes
+  # workload-class=platform|inference.
+  # Empty = schedule anywhere. Example soft preference:
+  #   affinity:
+  #     nodeAffinity:
+  #       preferredDuringSchedulingIgnoredDuringExecution:
+  #         - weight: 50
+  #           preference:
+  #             matchExpressions:
+  #               - key: workload-class
+  #                 operator: In
+  #                 values: ["platform"]
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Banking MCP server (container 2 — sidecar in the same pod)
+# Serves banking tools over Streamable HTTP on port 8000. Backed by synthetic
+# in-memory data only; not exposed via a Service (agent reaches it on loopback).
+# ---------------------------------------------------------------------------
+mcp:
+  image:
+    repository: banking-mcp   # Replace with your registry/image
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  port: 8000
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+  # Container hardening for the MCP sidecar is set as a literal securityContext
+  # directly in templates/deployment.yaml (so static IaC scanners can verify it).
+
+# ---------------------------------------------------------------------------
+# Redis URL — shared Redis from Intel Agent Toolkit (namespace 'redis').
+# It requires auth: deploy.sh reads the full URL from the
+# redis-stack-server-credentials secret (key REDIS_URL).
+# ---------------------------------------------------------------------------
+redisUrl: "redis://redis-stack-server.redis.svc.cluster.local:6379"
+
+# ---------------------------------------------------------------------------
+# HTTPRoute (Envoy Gateway / Gateway API)
+# The platform exposes services through the shared Envoy Gateway 'eg-gateway'
+# (namespace envoy-gateway-system); TLS is terminated there with the wildcard
+# *.<base_domain_name> certificate, so the chart needs no TLS secret.
+# ---------------------------------------------------------------------------
+httpRoute:
+  enabled: false
+  host: ""            # e.g. banking-assistant.solutions.ai  (<name>.<base_domain_name>)
+  path: /
+  gateway:
+    name: eg-gateway
+    namespace: envoy-gateway-system
+    sectionName: https
+  # The gateway-wide SecurityPolicy validates a LiteLLM key on every request.
+  # DevUI has its own bearer token (DEVUI_AUTH_TOKEN), so by default the chart
+  # ships an empty route-level SecurityPolicy that opts this route out.
+  bypassGatewayAuth: true
+
+# ---------------------------------------------------------------------------
+# Deployment strategy. RollingUpdate (the default) for normal use; evaluation
+# slots use Recreate so a harness change never runs two pods side by side.
+# ---------------------------------------------------------------------------
+strategy: RollingUpdate
+
+# ---------------------------------------------------------------------------
+# Harness overrides (usecases/agent-optimizer), off by default.
+# configMap: name of an immutable ConfigMap holding the harness artifact
+# (key harness.json). When set it is mounted read only and HARNESS_PATH points
+# to it; empty = no mount, HARNESS_PATH unset = the shipped prompt and tools.
+# ---------------------------------------------------------------------------
+harness:
+  configMap: ""
+
+# ---------------------------------------------------------------------------
+# Evaluation control plane (usecases/agent-optimizer), off by default; evaluation
+# slots only. Starts a control listener inside the MCP sidecar (begin / end /
+# release / state), its own ClusterIP Service (no HTTPRoute) and a NetworkPolicy
+# that admits only pods labelled with driverPodLabels.
+# Requires agent.enableMemory="false" (the chart refuses otherwise).
+# ---------------------------------------------------------------------------
+evaluation:
+  enabled: false
+  controlPort: 8100
+  # REQUIRED when enabled: ConfigMap (key fixture.json) with the evaluation
+  # fixture overlay.
+  fixtureConfigMap: ""
+  driverPodLabels:
+    agent-optimizer/role: driver
+
+# ---------------------------------------------------------------------------
+# Chart-wide overrides
+# ---------------------------------------------------------------------------
+nameOverride: ""
+fullnameOverride: ""

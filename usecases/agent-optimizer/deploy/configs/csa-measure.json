@@ -1,0 +1,48 @@
+{
+ "run_kind": "calibration",
+ "blueprint": "customer-support-agent",
+ "src": "/opt/blueprints/customer-support-agent/src",
+ "python": "/opt/venv-csa/bin/python",
+ "releases": [
+  "csa-s01",
+  "csa-s02",
+  "csa-s03",
+  "csa-s04",
+  "csa-s05",
+  "csa-s06",
+  "csa-s07",
+  "csa-s08",
+  "csa-s09",
+  "csa-s10",
+  "csa-s11",
+  "csa-s12",
+  "csa-s13",
+  "csa-s14",
+  "csa-s15",
+  "csa-s16"
+ ],
+ "arms": [
+  {
+   "name": "default",
+   "artifact": null
+  },
+  {
+   "name": "pick_0",
+   "artifact": "../agent_optimizer/csa/artifacts/pick_0.json"
+  },
+  {
+   "name": "pick_1",
+   "artifact": "../agent_optimizer/csa/artifacts/pick_1.json"
+  }
+ ],
+ "levels": [
+  4,
+  16
+ ],
+ "k": 20,
+ "k_per_block": 5,
+ "warmup_per_slot": 0,
+ "deadline_s": 900,
+ "split": "test",
+ "results": "/results"
+}

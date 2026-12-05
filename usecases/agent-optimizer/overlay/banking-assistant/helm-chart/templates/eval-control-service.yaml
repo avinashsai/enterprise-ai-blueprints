@@ -1,0 +1,18 @@
+{{- if .Values.evaluation.enabled }}
+# Evaluation control plane (usecases/agent-optimizer): ClusterIP only, never routed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "banking-assistant.fullname" . }}-eval-control
+  labels:
+    {{- include "banking-assistant.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.evaluation.controlPort }}
+      targetPort: eval-control
+      protocol: TCP
+      name: eval-control
+  selector:
+    {{- include "banking-assistant.selectorLabels" . | nindent 4 }}
+{{- end }}

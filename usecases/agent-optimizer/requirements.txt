@@ -1,0 +1,3 @@
+# The search (optimize). The measure driver (deploy / measure / report) uses the Python standard library only.
+gepa @ git+https://github.com/gepa-ai/gepa.git@6a770c83a33fc3efcc34150a624f20413d724983
+litellm==1.82.6

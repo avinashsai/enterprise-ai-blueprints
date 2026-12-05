@@ -1,0 +1,161 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "banking-assistant.fullname" . }}
+  labels:
+    {{- include "banking-assistant.labels" . | nindent 4 }}
+{{- if and .Values.evaluation.enabled (ne (toString .Values.agent.enableMemory) "false") }}
+{{- fail "evaluation.enabled needs agent.enableMemory=\"false\"" }}
+{{- end }}
+spec:
+  replicas: {{ .Values.agent.replicaCount }}
+  strategy:
+    type: {{ .Values.strategy }}
+  selector:
+    matchLabels:
+      {{- include "banking-assistant.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+      labels:
+        {{- include "banking-assistant.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ if .Values.serviceAccount.create }}{{ include "banking-assistant.fullname" . }}{{ else }}default{{ end }}
+      # Pod Security Standard 'restricted' (the platform enforces PSS). UID/GID
+      # 10001 matches the numeric user baked into the image (Dockerfile).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if or .Values.harness.configMap .Values.evaluation.enabled }}
+      volumes:
+        {{- with .Values.harness.configMap }}
+        - name: harness
+          configMap:
+            name: {{ . }}
+        {{- end }}
+        {{- if .Values.evaluation.enabled }}
+        - name: eval-fixture
+          configMap:
+            name: {{ required "evaluation.fixtureConfigMap is required when evaluation.enabled" .Values.evaluation.fixtureConfigMap }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.agent.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        # --- Container 1: the agent (DevUI on 8090) ---------------------------
+        - name: banking-assistant
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8090
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "banking-assistant.fullname" . }}-config
+            - secretRef:
+                name: {{ include "banking-assistant.fullname" . }}-secret
+          env:
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            {{- if .Values.harness.configMap }}
+            - name: HARNESS_PATH
+              value: /etc/harness/harness.json
+          volumeMounts:
+            - name: harness
+              mountPath: /etc/harness
+              readOnly: true
+            {{- end }}
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+        # --- Container 2: the banking MCP server sidecar (Streamable HTTP 8000)
+        - name: banking-mcp
+          image: "{{ .Values.mcp.image.repository }}:{{ .Values.mcp.image.tag }}"
+          imagePullPolicy: {{ .Values.mcp.image.pullPolicy }}
+          ports:
+            - name: mcp
+              containerPort: {{ .Values.mcp.port }}
+              protocol: TCP
+            {{- if .Values.evaluation.enabled }}
+            - name: eval-control
+              containerPort: {{ .Values.evaluation.controlPort }}
+              protocol: TCP
+            {{- end }}
+          env:
+            - name: MCP_HOST
+              value: "0.0.0.0"
+            - name: MCP_PORT
+              value: {{ .Values.mcp.port | quote }}
+            {{- if .Values.evaluation.enabled }}
+            - name: EVAL_CONTROL_ENABLED
+              value: "true"
+            - name: EVAL_CONTROL_PORT
+              value: {{ .Values.evaluation.controlPort | quote }}
+            - name: EVAL_RELEASE
+              value: {{ .Release.Name | quote }}
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: EVAL_FIXTURE_PATH
+              value: /etc/eval-fixture/fixture.json
+            {{- end }}
+          {{- if .Values.evaluation.enabled }}
+          volumeMounts:
+            - name: eval-fixture
+              mountPath: /etc/eval-fixture
+              readOnly: true
+          {{- end }}
+          readinessProbe:
+            # FastMCP exposes no /health endpoint — use a TCP check.
+            tcpSocket:
+              port: mcp
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: mcp
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.mcp.resources | nindent 12 }}
+          # Inlined literal (not toYaml .Values...) so static IaC scanners can
+          # verify the hardening; the MCP server needs no write access or privileges.
+          # runAsUser matches the image's numeric mcpuser UID (Dockerfile.mcp).
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop:
+                - ALL

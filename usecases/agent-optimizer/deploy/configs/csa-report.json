@@ -1,0 +1,38 @@
+{
+ "blueprint": "customer-support-agent",
+ "default_arm": "default",
+ "seeds": [
+  {
+   "seed": 0,
+   "arm": "pick_0",
+   "source": "search seed 0, selected on val (csa/artifacts/PROVENANCE.json)"
+  },
+  {
+   "seed": 1,
+   "arm": "pick_1",
+   "source": "search seed 1, selected on val (csa/artifacts/PROVENANCE.json)"
+  }
+ ],
+ "deployed": {
+  "arm": "pick_1",
+  "rule": "the seed whose pick has the higher rescored val (fixed before the test run)"
+ },
+ "arms": {
+  "default": {
+   "artifact_sha256": "default",
+   "source": "the blueprint's shipped prompt and tool descriptions",
+   "selection": "baseline"
+  },
+  "pick_0": {
+   "artifact_sha256": "5cc12d9e2e1fd22bf26baeef398fb6c297605b9fe0345f1d8b94ba8e87ee60a7",
+   "source": "csa/artifacts/pick_0.json (search seed 0)",
+   "selection": "val rescore rule (csa/artifacts/PROVENANCE.json)"
+  },
+  "pick_1": {
+   "artifact_sha256": "4cfdd8221d36a94a051d90531eddbe17f5b1d4a86ed8b822f01f2c8bd9890c8b",
+   "source": "csa/artifacts/pick_1.json (search seed 1)",
+   "selection": "val rescore rule (csa/artifacts/PROVENANCE.json)"
+  }
+ },
+ "missing": "seed 2 was not kept: the mean over 3 seeds is not computable"
+}

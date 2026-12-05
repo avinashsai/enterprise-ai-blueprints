@@ -1,0 +1,51 @@
+{
+ "blueprint": "banking-assistant",
+ "what": "The three frozen harnesses of the search (one per seed) and the deployed one, from the optimizer's own val rows.",
+ "search": {
+  "actor": "Qwen/Qwen3-4B-Instruct-2507 (revision cdbee75f17c01a7cc42f958dc650907174af0554)",
+  "reflector": "Qwen/Qwen3.6-35B-A3B (revision 345d467b117d1fd5eda9b879a5988de9ae5f47a7)",
+  "reflector_settings": {
+   "max_tokens": 16000,
+   "temperature": 0.7,
+   "top_p": 0.8,
+   "thinking": false
+  },
+  "max_evals": 800,
+  "train": "splits.json train (20 tasks)",
+  "val": "splits.json val (14 tasks)"
+ },
+ "rule": "per seed: val score pooled over all saved val evaluations of a harness; eligible = above the seed's default; best val, then fewer mean agent calls per val task, then the shorter harness, then the earlier candidate; none -> the default. Deployed: the same order across the seeds' picks.",
+ "seeds": [
+  {
+   "seed": 0,
+   "artifact": "pick_0.json",
+   "artifact_sha256": "b915ca39eb1b614147b4946b934fdaee51a8791696f59ae2641c7b834d040f8d",
+   "default_val": 0.5714,
+   "val_score": 0.7143,
+   "calls_mean": 1.5714,
+   "length": 3129
+  },
+  {
+   "seed": 1,
+   "artifact": "pick_1.json",
+   "artifact_sha256": "a4268a14fd432223e501b84dc8632d3771820017f7d9d17bdd65949bf42a0975",
+   "default_val": 0.6429,
+   "val_score": 0.8571,
+   "calls_mean": 2.5714,
+   "length": 4789
+  },
+  {
+   "seed": 2,
+   "artifact": "pick_2.json",
+   "artifact_sha256": "03eed8c0222ac37f13d2b7c28028c3d390298b6937a24755550fc5a8583c1420",
+   "default_val": 0.6429,
+   "val_score": 0.9286,
+   "calls_mean": 1.9286,
+   "length": 5295
+  }
+ ],
+ "deployed": {
+  "artifact": "pick_2.json",
+  "artifact_sha256": "03eed8c0222ac37f13d2b7c28028c3d390298b6937a24755550fc5a8583c1420"
+ }
+}
